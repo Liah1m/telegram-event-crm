@@ -19,19 +19,32 @@ class Chat:
         self.sent = []
         self.number = 0
         self.fail = False
+        self.mid = 0
+        self.deleted = False
+        self.toast = None
 
     def send(self, method, payload):
-        if method == "sendMessage":
+        if method in ("sendMessage", "editMessageText"):
             if self.fail:
                 raise telegram.DeliveryError
+            if method == "sendMessage":
+                self.mid += 1
+            else:
+                assert payload["message_id"] == self.mid
+                if self.deleted:
+                    self.deleted = False
+                    raise telegram.EditUnavailable
             self.sent.append(payload)
+            return {"message_id": self.mid}
         else:
             assert method == "answerCallbackQuery"
+            self.toast = payload.get("text")
 
     def update(self, text=None, key=None, uid=1001):
         self.number += 1
         msg = {"chat": {"type": "private", "id": uid}, "from": {"id": uid}, "text": text}
         if key:
+            msg["message_id"] = self.mid
             return {
                 "update_id": self.number,
                 "callback_query": {
@@ -44,16 +57,17 @@ class Chat:
         return {"update_id": self.number, "message": msg}
 
     def post(self, data, status=200):
+        self.toast = None
         response = self.http.post(PATH, json=data, headers=self.headers)
         assert response.status_code == status
-        return self.sent[-1]["text"] if self.sent else ""
+        return self.toast or (self.sent[-1]["text"] if self.sent else "")
 
     def text(self, value):
         return self.post(self.update(text=value))
 
     def key(self, title):
         buttons = self.sent[-1]["reply_markup"]["inline_keyboard"]
-        return next(row[0]["callback_data"] for row in buttons if title in row[0]["text"])
+        return next(b["callback_data"] for row in buttons for b in row if title in b["text"])
 
     def press(self, title):
         return self.post(self.update(key=self.key(title)))
@@ -62,7 +76,7 @@ class Chat:
         self.text("/start")
         self.press("Записаться")
         self.press("Мастерская")
-        self.press("10.03.2031")
+        self.press("10 марта")
         return self.press(time)
 
 
@@ -115,7 +129,7 @@ def test_webhook_identity(chat):
     chat.text("/start")
     chat.press("Записаться")
     chat.press("Мастерская")
-    chat.press("10.03.2031")
+    chat.press("10 марта")
     buttons = str(chat.sent[-1]["reply_markup"])
     assert (
         "15:00" in buttons
@@ -151,9 +165,23 @@ def test_full_dialog_and_delivery_retry(team, chat):
     assert "Почта" in chat.choose("16:00")
     chat.press("Пропустить")
     chat.press("Подтвердить")
-    listing = chat.press("Мои записи")
+    chat.press("Мои записи")
+    listing = str(chat.sent[-1]["reply_markup"])
     assert "15:00" in listing and "16:00" in listing
     assert len(conn.scalars(select(Client.id)).all()) == 1
+    assert "16:00" in chat.press("16:00")
+    chat.press("Отменить")
+    assert "16:00" in chat.press("Оставить")
+    chat.press("Назад")
+    chat.press("16:00")
+    chat.press("Отменить")
+    chat.press("Подтвердить отмену")
+    assert conn.scalars(select(Booking.status).order_by(Booking.id)).all() == [
+        "active",
+        "cancelled",
+    ]
+    chat.press("В меню")
+    assert chat.mid == 1
 
 
 @pytest.mark.parametrize("seconds,expected", [(0, "cancelled"), (1, "active")])
@@ -162,6 +190,7 @@ def test_cancel(team, chat, seconds, expected):
     original = complete(chat)
     chat.press("Подтвердить")
     chat.press("Мои записи")
+    chat.press("15:00")
     chat.press("Отменить")
     key = chat.key("Подтвердить отмену")
     assert "не действует" in chat.post(chat.update(key=key, uid=2002))
@@ -260,12 +289,108 @@ def test_back_and_optional_skip(chat, team):
     conn, _ = team
     chat.choose()
     chat.text("+00000000000")
+    assert "+00000000000" in chat.press("Назад")
     assert "Выберите время" in chat.press("Назад")
-    assert "draft" not in conn.scalar(select(TelegramDialog.state))
-    chat.press("15:00")
-    chat.text("+00000000000")
+    assert "Почта" in chat.press("15:00")
     assert "Проверьте адрес" in chat.text("bad@")
     chat.press("Пропустить")
     chat.now = chat.now.replace(hour=14, minute=45)
     assert "истёк" in chat.press("Подтвердить")
     assert not conn.scalar(select(Reminder.booking_id))
+
+
+def test_edit_and_change_slot(chat):
+    chat.choose()
+    chat.text("+00000000000")
+    chat.text("test@example.invalid")
+    assert "test@example.invalid" in chat.press("Назад")
+    chat.press("Назад")
+    assert "кодом страны" in chat.text("no")
+    summary = chat.text("+00000000001")
+    assert "test@example.invalid" in summary and "+00000000001" in summary
+    chat.press("Назад")
+    chat.press("Назад")
+    chat.press("Назад")
+    question = chat.press("16:00")
+    assert "Телефон" in question and "+00000000001" not in question
+
+
+def test_restore_and_late_retry(chat):
+    chat.text("/start")
+    stale = chat.update(key=chat.key("Записаться"))
+    chat.deleted = True
+    chat.text("/start")
+    chat.text("/start")
+    assert chat.mid == 2
+    count = len(chat.sent)
+    assert "не действует" in chat.post(stale)
+    assert len(chat.sent) == count
+    failed = chat.update(key=chat.key("Записаться"))
+    chat.fail = True
+    chat.post(failed, 500)
+    chat.fail = False
+    home = chat.text("/start")
+    assert chat.post(failed) == home
+    assert len(chat.sent) == count + 1 and chat.mid == 2
+
+
+def test_date_pages_no_fields(team, chat):
+    conn, _ = team
+    conn.execute(update(Event).values(fields=[]))
+    for day in range(1, 10):
+        conn.execute(
+            insert(Slot).values(
+                event_id=chat.eid, starts_at=chat.now + timedelta(days=day), capacity=21, open=True
+            )
+        )
+    chat.text("/start")
+    chat.press("Записаться")
+    chat.press("Мастерская")
+    assert "2 из 2" in chat.press("Далее")
+    assert "Шаг 3 из 4" in chat.press("19 марта")
+    assert "Шаг 4 из 4" in chat.press("21 место")
+    chat.press("Назад")
+    assert "2 из 2" in chat.press("Назад")
+    assert chat.key("19 марта")
+
+
+def test_long_summary(team, chat):
+    conn, _ = team
+    conn.execute(
+        update(Event).values(
+            name="Мастерская <&>", fields=[{"label": "<Текст>", "key": "custom", "required": True}]
+        )
+    )
+    assert "&lt;Текст&gt;" in chat.choose()
+    answer = "<&>" * 1100
+    first = chat.text(answer)
+    assert "&lt;&amp;&gt;" in first and "Подтвердить" not in str(chat.sent[-1]["reply_markup"])
+    chat.press("Далее")
+    assert chat.press("Ранее") == first
+    chat.press("Далее")
+    chat.press("Далее")
+    chat.press("Подтвердить")
+    assert conn.scalar(select(Booking.answers))[0]["value"] == answer
+    assert chat.mid == 1
+
+
+def test_old_format_and_foreign_message(team, chat):
+    conn, _ = team
+    conn.execute(
+        insert(TelegramDialog).values(
+            user_id=1001,
+            state={"keys": {"legacy": ["name", ["events"]]}},
+            expires_at=chat.now + timedelta(days=1),
+        )
+    )
+    assert "/start" in chat.post(chat.update(key="legacy"))
+    assert not chat.sent
+    chat.text("/start")
+    wrong = chat.update(key=chat.key("Записаться"))
+    wrong["callback_query"]["message"]["message_id"] = 202
+    assert "не действует" in chat.post(wrong)
+    assert len(chat.sent) == 1
+    assert "Выберите событие" in chat.press("Записаться")
+    chat.now += timedelta(days=1)
+    chat.text("/start")
+    assert chat.mid == 2

@@ -36,6 +36,10 @@ class DeliveryError(Exception):
     pass
 
 
+class EditUnavailable(DeliveryError):
+    pass
+
+
 class RecipientUnavailable(DeliveryError):
     pass
 
@@ -54,7 +58,21 @@ def call(method, payload):
         )
         response = connection.getresponse()
         data = json.loads(response.read())
-        if method == "sendMessage" and response.status in (400, 403):
+        if method == "editMessageText" and response.status == 400:
+            error = data.get("description", "").lower()
+            if "message is not modified" in error:
+                return
+            if any(
+                reason in error
+                for reason in (
+                    "message to edit not found",
+                    "message can't be edited",
+                    "message_id_invalid",
+                    "message identifier is not specified",
+                )
+            ):
+                raise EditUnavailable
+        if method in ("sendMessage", "editMessageText") and response.status in (400, 403):
             raise RecipientUnavailable
         if response.status != 200 or not data.get("ok"):
             raise DeliveryError
@@ -106,7 +124,10 @@ def unpack(update):
     return sender["id"], text, query
 
 
-def prepare(db, update_id, uid, text, key):
+STALE = "Кнопка уже не действует. Используйте текущий экран или /start."
+
+
+def prepare(db, update_id, uid, text, query):
     # Строка диалога сериализует одновременные действия одного пользователя.
     current = schedule.now()
     expires = current + timedelta(days=1)
@@ -116,7 +137,7 @@ def prepare(db, update_id, uid, text, key):
         .on_conflict_do_nothing()
     )
     dialog = db.get(TelegramDialog, uid, with_for_update=True, populate_existing=True)
-    state = dialog.state if dialog.expires_at > current else {}
+    state = dialog.state if dialog.expires_at > current and dialog.state.get("ui") == 4 else {}
     first = db.scalar(
         insert(TelegramUpdate)
         .values(update_id=update_id)
@@ -124,21 +145,35 @@ def prepare(db, update_id, uid, text, key):
         .returning(TelegramUpdate.update_id)
     )
     if first is None:
-        return state.get("pending") if state.get("pending_id") == update_id else None
+        return state.get("pending_id") == update_id, None
+    message_id = state.get("message_id")
+    key = query["data"] if query else None
+    if query and (not message_id or query["message"].get("message_id") != message_id):
+        return False, STALE
     flow = Dialog(db, uid, state)
     reply = flow.receive(text, key)
-    dialog.state = {**flow.state, "pending_id": update_id, "pending": reply}
+    if reply is None:
+        return False, flow.repeated_status() if key == state.get("last_key") else STALE
+    dialog.state = {
+        **flow.state,
+        "ui": 4,
+        "message_id": message_id,
+        "pending_id": update_id,
+        "pending": reply,
+    }
     dialog.expires_at = expires
-    return reply
+    return True, None
 
 
-def deliver(uid, reply):
-    # Кнопки только под последней частью длинной анкеты.
-    text = reply["text"]
-    while len(text) > 2000:
-        call("sendMessage", {"chat_id": uid, "text": text[:2000]})
-        text = text[2000:]
-    call("sendMessage", {**reply, "chat_id": uid, "text": text})
+def deliver(uid, reply, message_id):
+    payload = {**reply, "chat_id": uid}
+    if message_id:
+        try:
+            call("editMessageText", {**payload, "message_id": message_id})
+            return message_id
+        except EditUnavailable:
+            pass
+    return call("sendMessage", payload)["message_id"]
 
 
 def handle(db, update):
@@ -148,21 +183,28 @@ def handle(db, update):
     uid, text, query = incoming
     update_id = update["update_id"]
     with db.begin():
-        reply = prepare(db, update_id, uid, text, query["data"] if query else None)
+        pending, toast = prepare(db, update_id, uid, text, query)
     if query:
         with contextlib.suppress(DeliveryError):
-            call("answerCallbackQuery", {"callback_query_id": query["id"]})
-    if reply:
+            payload = {"callback_query_id": query["id"]}
+            if toast:
+                payload["text"] = toast
+            call("answerCallbackQuery", payload)
+    if not pending:
+        return
+    # Запись уже зафиксирована. Сериализуем только доставку в конкретный диалог.
+    with db.begin():
+        dialog = db.get(TelegramDialog, uid, with_for_update=True, populate_existing=True)
+        if not dialog or dialog.state.get("pending_id") != update_id:
+            return
+        state = dict(dialog.state)
+        reply = state.pop("pending")
+        state.pop("pending_id")
         try:
-            deliver(uid, reply)
+            state["message_id"] = deliver(uid, reply, state["message_id"])
         except RecipientUnavailable:
             logger.warning("Сообщение отклонено Telegram. Повтор не запланирован.")
-        with db.begin():
-            dialog = db.get(TelegramDialog, uid, with_for_update=True, populate_existing=True)
-            if dialog and dialog.state.get("pending_id") == update_id:
-                dialog.state = {
-                    k: v for k, v in dialog.state.items() if k not in ("pending_id", "pending")
-                }
+        dialog.state = state
 
 
 async def verified(request: Request):
