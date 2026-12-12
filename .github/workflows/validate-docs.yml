@@ -1,0 +1,23 @@
+name: Проверка документации
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/validate-docs.mjs
+      - run: node --test tests/unit/validate-docs.test.mjs tests/unit/create-project.test.mjs
+      - name: Проверить чистый старт шаблона
+        run: |
+          if grep -qxF '**Статус:** new' PROJECT.md; then
+            target="$RUNNER_TEMP/new-project"
+            node scripts/create-project.mjs "$target"
+            cd "$target"
+            test -z "$(git remote)"
+            node scripts/validate-docs.mjs
+          fi
