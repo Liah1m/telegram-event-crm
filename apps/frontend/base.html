@@ -14,6 +14,8 @@
 <header><div class="bar">{{ brand() }}
 <nav aria-label="Разделы">
 <a href="/schedule" {% if request.url.path == '/schedule' %}aria-current="page"{% endif %}>Расписание</a>
+<a href="/bookings" {% if request.url.path == '/bookings' %}aria-current="page"{% endif %}>Записи</a>
+<a href="/clients" {% if request.url.path.startswith('/clients') %}aria-current="page"{% endif %}>Клиенты</a>
 {% if allowed(user,'team.read') %}<a href="/team" {% if request.url.path == '/team' %}aria-current="page"{% endif %}>Команда</a>{% endif %}
 </nav>
 <div class="account"><strong>{{ user.login }}</strong><small>{{ roles[user.role] }}</small></div>

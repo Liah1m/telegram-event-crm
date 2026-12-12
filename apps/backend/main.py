@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from . import telegram
+from . import client_routes, telegram
 from .access import allowed, hasher, new_account, record
 from .models import Account, WebSession
 from .schedule_routes import router
@@ -32,6 +32,7 @@ from .web import (
 app = FastAPI(lifespan=telegram.lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=FRONT / "static"), name="static")
 app.include_router(router)
+app.include_router(client_routes.router)
 app.include_router(telegram.router)
 DUMMY = hasher.hash(secrets.token_urlsafe())
 

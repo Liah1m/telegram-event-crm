@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Перенос записи' if move else 'Новая запись' }}{% endblock %}
+{% block content %}
+<div class="workflow"><div class="heading"><div><a href="/bookings" class="back">← Записи</a>
+<h1>{{ 'Перенос записи' if move else 'Новая запись' }}</h1></div></div>
+<section class="panel booking-form">
+{% if move %}
+<h2>{{ event.name }}</h2><p>{{ client.full_name or 'Клиент №' ~ client.id }} · №{{ move.id }}</p>
+<p>Сейчас · {{ stamp(original.starts_at) }}</p>
+{% if options %}
+<form method="post" action="/bookings/{{ move.id }}/move">{{ token() }}
+<input type="hidden" name="assignment_version" value="{{ move.assignment_version }}">
+<input type="hidden" name="settings_version" value="{{ event.settings_version }}">
+<label>Новое время · МСК<select name="session_id" required data-terms>
+{% for slot,e,free in options %}<option value="{{ slot.id }}" data-note="{{ terms(slot,e) }}">{{ slot.starts_at.astimezone(zone).strftime("%d.%m.%Y · %H:%M") }} · мест {{ free }}</option>{% endfor %}
+</select></label>
+<p class="notice" id="terms" aria-live="polite">{{ terms(options[0][0],event) }}</p>
+<p>Ответы анкеты сохранятся. Сообщите клиенту новое время.</p>
+<button>Подтвердить перенос</button></form>
+{% else %}<p>Других свободных сеансов этого события пока нет.</p>{% endif %}
+{% elif selected %}
+{% set slot,event = selected %}
+<h2>{{ event.name }}</h2><p>{{ stamp(slot.starts_at) }}</p>
+<p>{{ (client.full_name or 'Клиент №' ~ client.id) if client else 'Новый клиент' }} · <a href="/bookings?new{% if client %}&amp;client_id={{ client.id }}{% endif %}">Изменить выбор</a></p>
+<form action="/bookings" method="post">{{ token() }}
+<input type="hidden" name="request_key" value="{{ key }}">
+<input type="hidden" name="session_id" value="{{ slot.id }}">
+<input type="hidden" name="settings_version" value="{{ event.settings_version }}">
+{% if client %}<input type="hidden" name="client_id" value="{{ client.id }}">{% endif %}
+{% if client and event.fields %}<p>Изменения контактов сохранятся в карточке клиента.</p>{% endif %}
+{% for field in event.fields %}<label>{{ field.label }}{{ '' if field.required else ' (необязательно)' }}
+<input name="{{ field.key }}" type="{{ {'phone':'tel','email':'email'}.get(field.key,'text') }}" {% if field.required %}required{% endif %}
+{% if client and field.key in ['phone','email','full_name'] %}value="{{ client[field.key] or '' }}"{% endif %}></label>{% endfor %}
+<p class="notice">{{ terms(slot,event) }}</p>
+<button>Подтвердить запись</button></form>
+{% elif options %}
+<h2>Клиент и сеанс</h2>
+<form action="/bookings" method="get">
+<label>Клиент<select name="client_id"><option value="">Создать новую карточку</option>
+{% for c in people %}<option value="{{ c.id }}" {% if client and client.id == c.id %}selected{% endif %}>№{{ c.id }} · {{ c.full_name or 'Без имени' }} {{ c.phone or c.email or '' }}</option>{% endfor %}
+</select></label>
+<label>Событие и время · МСК<select name="session_id" required><option value="">Выберите свободный сеанс</option>
+{% for slot,e,free in options %}<option value="{{ slot.id }}" {% if request.query_params.get("slot")==slot.id|string %}selected{% endif %}>{{ slot.starts_at.astimezone(zone).strftime("%d.%m.%y %H:%M") }} · {{ e.name }} · мест {{ free }}</option>{% endfor %}
+</select></label><button>Продолжить →</button></form>
+{% else %}<h2>Нет свободных сеансов</h2><p>Проверьте доступность мест в <a href="/schedule">расписании</a>.</p>{% endif %}
+</section></div>
+{% endblock %}

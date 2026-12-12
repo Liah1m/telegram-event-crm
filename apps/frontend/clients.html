@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Клиенты{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>Клиенты <span class="count">{{ people|length }}</span></h1>
+<p>Контакты и история визитов</p></div><a class="primary" href="/bookings?new">+ Новая запись</a></div>
+<section class="panel directory">
+<div class="tools"><strong>Все клиенты</strong><input type="search" data-filter aria-label="Поиск клиентов" placeholder="Имя, телефон или почта"></div>
+<div class="row labels"><span>Клиент</span><span>Телефон</span><span>Почта</span><span>Записей</span></div>
+{% for person in people %}
+<a class="row person" href="/clients/{{ person.id }}" data-item>
+<div class="name"><b class="avatar owner">{{ (person.full_name or 'К')[0]|upper }}</b><div><strong>{{ person.full_name or 'Клиент №' ~ person.id }}</strong><small>№{{ person.id }} · {{ 'Telegram' if person.telegram_user_id else 'Без Telegram' }}</small></div></div>
+<span>{{ person.phone or '—' }}</span><span>{{ person.email or '—' }}</span><span>{{ counts.get(person.id,0) }} <b>›</b></span></a>
+{% endfor %}
+<p id="no-results" {% if people %}hidden{% endif %}>{{ 'Совпадений нет. Измените запрос.' if people else 'После первой записи здесь появится карточка клиента.' }}</p>
+</section>
+{% endblock %}

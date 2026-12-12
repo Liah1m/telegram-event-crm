@@ -66,6 +66,14 @@ def mine(db, uid):
     ).all()
 
 
+def has_place(db, slot, current):
+    return (
+        slot.open
+        and slot.starts_at > current
+        and schedule.occupancy(db, [slot.id]).get(slot.id, 0) < slot.capacity
+    )
+
+
 def confirm(db, uid, draft):
     # Диалоги одного клиента сериализованы. Сначала событие, затем сеанс, как при правке дня.
     event = db.get(Event, draft["event"], with_for_update={"read": True}, populate_existing=True)
@@ -84,22 +92,23 @@ def confirm(db, uid, draft):
         )
         if prior:
             return "existing", prior
-    if (
-        not slot.open
-        or slot.starts_at <= current
-        or schedule.occupancy(db, [slot.id]).get(slot.id, 0) >= slot.capacity
-    ):
+    if not has_place(db, slot, current):
         return "unavailable", None
     if event.settings_version != draft["version"] or contacts(client, event) != draft["original"]:
         return "changed", None
 
-    answers = []
     if not client:
         client = Client(telegram_user_id=uid)
         db.add(client)
+    return "created", create(db, client, event, slot, draft["values"], current)
+
+
+def create(db, client, event, slot, values, current, request_key=None):
+    """Вызывается только после блокировки сеанса и проверки свободного места."""
+    answers = []
     for field in event.fields:
         key = field["key"]
-        raw = draft["values"].get(key)
+        raw = values.get(key)
         if not raw and not field["required"]:
             continue
         value = normalize(key, raw or "")
@@ -111,24 +120,29 @@ def confirm(db, uid, draft):
     row = Booking(
         client_id=client.id,
         session_id=slot.id,
-        source="telegram",
+        source="web" if request_key else "telegram",
+        request_key=request_key,
         cancel_until=offset(slot.starts_at, event.cancel_before_minutes),
         settings_version=event.settings_version,
         answers=answers,
     )
     db.add(row)
     db.flush()
+    if client.telegram_user_id:
+        plan_reminder(db, row, event, slot, current)
+    return row
+
+
+def plan_reminder(db, row, event, slot, current):
     if event.reminder_minutes:
         due = offset(slot.starts_at, event.reminder_minutes)
         if due >= current:
             db.add(
                 Reminder(booking_id=row.id, assignment_version=row.assignment_version, due_at=due)
             )
-    return "created", row
 
 
 def cancel(db, booking_id, assignment, *, uid=None, actor=None):
-
     if actor is None and uid is None:
         return "denied"
     if actor is not None and not allowed(actor, "bookings.cancel"):
@@ -155,11 +169,7 @@ def cancel(db, booking_id, assignment, *, uid=None, actor=None):
     ):
         return "late"
     row.status = "cancelled"
-    db.execute(
-        update(Reminder)
-        .where(Reminder.booking_id == row.id, Reminder.state == "pending")
-        .values(state="skipped")
-    )
+    skip_reminders(db, row)
     if actor:
         db.add(
             Audit(
@@ -171,3 +181,11 @@ def cancel(db, booking_id, assignment, *, uid=None, actor=None):
             )
         )
     return "cancelled"
+
+
+def skip_reminders(db, row):
+    db.execute(
+        update(Reminder)
+        .where(Reminder.booking_id == row.id, Reminder.state == "pending")
+        .values(state="skipped")
+    )

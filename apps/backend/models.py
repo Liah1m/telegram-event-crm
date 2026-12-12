@@ -51,6 +51,8 @@ class Audit(Base):
     action: Mapped[str] = mapped_column(Text)
     object_type: Mapped[str] = mapped_column(Text)
     object_id: Mapped[int]
+    from_session_id: Mapped[int | None]
+    to_session_id: Mapped[int | None]
 
 
 class Event(Base):
@@ -108,6 +110,7 @@ class Booking(Base):
     settings_version: Mapped[int]
     assignment_version: Mapped[int] = mapped_column(default=1)
     status: Mapped[str] = mapped_column(Text, default="active")
+    request_key: Mapped[str | None] = mapped_column(String(64), unique=True)
     source: Mapped[str] = mapped_column(Text)
     answers: Mapped[list[dict]] = mapped_column(JSONB, default=list)
 
