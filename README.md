@@ -1,6 +1,6 @@
 # Event CRM
 
-Клиент выбирает событие и время в Telegram. Владелец публикует расписание на сайте, видит записи и исправляет контактные данные.
+Клиент выбирает событие и время в Telegram. Владелец задаёт расписание, анкету и условия отмены для каждого события. Сотрудники работают с ним в общем кабинете. Клиент может управлять своими записями в боте.
 
 ## Первый запуск
 
@@ -19,7 +19,7 @@ node --test tests/unit/validate-docs.test.mjs tests/unit/create-project.test.mjs
 | --- | --- |
 | Вернуться к обсуждению | Прочитай AGENTS.md и продолжи по PROJECT.md |
 | Уточнить требования | Покажи, что увидит клиент, если время заняли во время заполнения формы |
-| Утвердить документацию | Утверждаю пакет v1 целиком |
+| Утвердить документацию | Утверждаю пакет v2 целиком |
 | Поручить разработку после утверждения | Реализуй управление событиями и расписанием |
 
 ## Карта проекта
@@ -29,7 +29,7 @@ node --test tests/unit/validate-docs.test.mjs tests/unit/create-project.test.mjs
 | [PROJECT.md](PROJECT.md) | Текущая редакция, решения и следующий шаг |
 | [docs/](docs/) | [Продукт](docs/product/product.md), [система](docs/system/system-overview.md), [архитектура](docs/architecture/architecture.md) и [словарь](docs/glossary/glossary.md) |
 | [specs/](specs/README.md) | Контракты функций и критерии приёмки |
-| [apps/backend/](apps/backend/) и [apps/frontend/](apps/frontend/) | Место для сервера с ботом и интерфейса владельца |
+| [apps/backend/](apps/backend/) и [apps/frontend/](apps/frontend/) | Место для сервера с ботом и общего кабинета |
 | [tests/](tests/) и [scripts/](scripts/) | Проверки и вспомогательные инструменты |
 | [AGENTS.md](AGENTS.md) и [.agents/](.agents/) | Правила работы и процессы |
 | [examples/](examples/) | Учебные материалы вне продукта |
