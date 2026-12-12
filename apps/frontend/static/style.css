@@ -164,3 +164,6 @@ button:disabled{opacity:.5;cursor:default}
 .custom label,.time-row label{font-size:12px}
 .wide input,.wide select{padding:10px 7px}
 }
+.slot button.stop{display:block}
+.participant{margin-top:16px;padding-top:16px;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.participant p{margin-top:4px}

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from . import schedule as rules
-from .models import Audit, Event, Slot
+from .models import Audit, Booking, Client, Event, Slot
 from .web import DB, Form, Problem, authorize, csrf, page
 
 router = APIRouter()
@@ -71,6 +71,7 @@ def schedule(request: Request, db: DB, event_id: int | None = None, day: str | N
     if event_id is not None and not event:
         raise Problem(404, "Событие не найдено.")
     grid = {d.isoformat(): [] for d in week}
+    participants = {}
     if event:
         start = datetime.combine(week[0], time.min, rules.MSK)
         rows = db.scalars(
@@ -82,7 +83,15 @@ def schedule(request: Request, db: DB, event_id: int | None = None, day: str | N
             )
             .order_by(Slot.starts_at)
         ).all()
-        counts = rules.occupancy(db, [s.id for s in rows])
+        if rows:
+            people = db.execute(
+                select(Booking, Client)
+                .join(Client)
+                .where(Booking.session_id.in_([s.id for s in rows]), Booking.status != "cancelled")
+                .order_by(Booking.id)
+            )
+            for booking, client in people:
+                participants.setdefault(booking.session_id, []).append((booking, client))
         for row in rows:
             at = row.starts_at.astimezone(rules.MSK)
             grid[at.date().isoformat()].append(
@@ -92,7 +101,7 @@ def schedule(request: Request, db: DB, event_id: int | None = None, day: str | N
                     "capacity": row.capacity,
                     "open": row.open,
                     "past": at <= current,
-                    "used": counts.get(row.id, 0),
+                    "used": len(participants.get(row.id, ())),
                 }
             )
     summary = []
@@ -118,6 +127,7 @@ def schedule(request: Request, db: DB, event_id: int | None = None, day: str | N
         before=selected - timedelta(days=7),
         after=selected + timedelta(days=7),
         grid=grid,
+        participants=participants,
         contacts=rules.CONTACTS,
         summary=summary,
         added=query.get("added", ""),

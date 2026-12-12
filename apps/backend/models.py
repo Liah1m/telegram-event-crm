@@ -110,3 +110,23 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(Text, default="active")
     source: Mapped[str] = mapped_column(Text)
     answers: Mapped[list[dict]] = mapped_column(JSONB, default=list)
+
+
+class TelegramDialog(Base):
+    __tablename__ = "telegram_dialogs"
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    state: Mapped[dict] = mapped_column(JSONB, default=dict)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class TelegramUpdate(Base):
+    __tablename__ = "telegram_updates"
+    update_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+
+
+class Reminder(Base):
+    __tablename__ = "reminders"
+    booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id"), primary_key=True)
+    assignment_version: Mapped[int] = mapped_column(primary_key=True)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    state: Mapped[str] = mapped_column(Text, default="pending")

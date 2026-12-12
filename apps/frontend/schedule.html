@@ -76,6 +76,20 @@
 <div class="slot {{ 'muted' if slot.past or not slot.open }}">
 <strong>{{ slot.time }}</strong>
 <small>{{ slot.used }} из {{ slot.capacity }} мест</small>
+{% if slot.used %}
+<button class="stop" data-open="people-{{ slot.id }}">Участники</button>
+<dialog class="wide" id="people-{{ slot.id }}" aria-label="Участники">
+<button class="close" data-close aria-label="Закрыть">×</button>
+<h2>{{ event.name }}</h2><p>{{ d.strftime('%d.%m.%Y') }} · {{ slot.time }} МСК</p>
+{% for booking,client in participants[slot.id] %}
+<section class="participant"><strong>{{ client.full_name or 'Клиент №' ~ client.id }}</strong>
+{% if client.phone %}<p>{{ client.phone }}</p>{% endif %}
+{% if client.email %}<p>{{ client.email }}</p>{% endif %}
+{% for answer in booking.answers %}<p>{{ answer.label }} — {{ answer.value }}</p>{% endfor %}
+</section>
+{% endfor %}
+</dialog>
+{% endif %}
 {% if slot.past %}<small>Прошёл</small>{% elif not slot.open %}<small>Приём закрыт</small>
 {% elif manage %}
 <form method="post" action="/sessions/{{ slot.id }}/close">{{ revision() }}<button class="stop">Закрыть приём</button></form>

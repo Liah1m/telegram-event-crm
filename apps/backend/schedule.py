@@ -92,15 +92,21 @@ def occupancy(db, ids):
     )
 
 
+def free_slots(db, event_id=None):
+    query = select(Slot, Event).join(Event).where(Slot.open, Slot.starts_at > now())
+    if event_id is not None:
+        query = query.where(Event.id == event_id)
+    rows = db.execute(query.order_by(Event.id, Slot.starts_at)).all()
+    counts = occupancy(db, [slot.id for slot, _ in rows])
+    return [
+        (s, e, s.capacity - counts.get(s.id, 0))
+        for s, e in rows
+        if s.capacity > counts.get(s.id, 0)
+    ]
+
+
 def available(db, event_id):
-    """Свободное время для бота. Перед записью место проверяется под блокировкой."""
-    rows = db.scalars(
-        select(Slot)
-        .where(Slot.event_id == event_id, Slot.open, Slot.starts_at > now())
-        .order_by(Slot.starts_at)
-    ).all()
-    counts = occupancy(db, [s.id for s in rows])
-    return [s for s in rows if s.capacity > counts.get(s.id, 0)]
+    return [slot for slot, _, _ in free_slots(db, event_id)]
 
 
 def lock_event(db, event_id, revision):
