@@ -1,6 +1,110 @@
 {% extends "base.html" %}
 {% block title %}Расписание{% endblock %}
 {% block content %}
-<div class="heading"><h1>Расписание</h1></div>
-<section class="panel empty"><h2>Сеансов пока нет</h2><p>Здесь появится общее расписание команды.</p></section>
+{% set manage = allowed(user,'schedule.manage') %}
+{% macro revision() %}{{ token() }}<input type="hidden" name="revision" value="{{ event.revision }}">{% endmacro %}
+{% macro field_editor(item) %}
+<form method="post" class="questionnaire" action="{{ '/events/' ~ item.id ~ '/settings' if item else '/events' }}">
+{% if item %}{{ revision() }}{% else %}{{ token() }}<label>Название события<input name="name" required placeholder="Например, мастер-класс"></label>{% endif %}
+<input type="hidden" name="day" value="{{ selected }}">
+<input type="hidden" name="fields">
+<div class="pair">
+<label>Срок отмены (мин)<input type="number" min="0" name="cancel_before_minutes" required value="{{ item.cancel_before_minutes if item else 0 }}"></label>
+<label>Напомнить за (мин)<input type="number" min="1" name="reminder_minutes" placeholder="Не напоминать" value="{{ item.reminder_minutes if item and item.reminder_minutes else '' }}"></label>
+</div>
+<p>Укажите число минут до начала сеанса. Ноль разрешает отмену вплоть до начала. Для отключения напоминания оставьте поле пустым.</p>
+<h3>Анкета клиента</h3>
+{% for key,title in contacts.items() %}
+{% set field = item.fields|selectattr('key','equalto',key)|first if item else none %}
+{% set mode = ('required' if field.required else 'optional') if field else ('off' if item else ('optional' if key=='email' else 'required')) %}
+<label class="contact">{{ title }}
+<select data-contact="{{ key }}">
+{% for code,text in [('required','Обязательно'),('optional','По желанию'),('off','Не спрашивать')] %}
+<option value="{{ code }}" {{ 'selected' if mode==code }}>{{ text }}</option>
+{% endfor %}
+</select></label>
+{% endfor %}
+<div class="questions">
+{% if item %}{% for field in item.fields if field.key not in contacts %}
+<div class="custom" data-key="{{ field.key }}"><input aria-label="Вопрос" required value="{{ field.label }}"><label><input type="checkbox" {{ 'checked' if field.required }}>Обязательно</label><button type="button" class="remove" aria-label="Убрать вопрос">×</button></div>
+{% endfor %}{% endif %}
+</div>
+<button type="button" class="light add-question">＋ Свой вопрос</button>
+<button>{{ 'Сохранить настройки' if item else 'Создать событие' }}</button>
+</form>
+{% endmacro %}
+<div class="heading">
+<div><h1>Расписание</h1><p>Общий календарь команды · МСК</p></div>
+{% if manage %}<button data-open="create-event">＋ Создать событие</button>{% endif %}
+</div>
+{% if not event %}
+<section class="panel empty first-event">
+<svg viewBox="0 0 64 64" width="70" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#def2e9"/><g stroke="#00684f" fill="none" stroke-width="3" stroke-linecap="round"><rect x="14" y="16" width="36" height="34" rx="6"/><path d="M24 12v8m16-8v8M14 27h36M26 38h12m-6-6v12"/></g></svg>
+<h2>Событий пока нет</h2><p>{{ 'Создайте первое событие, чтобы добавить время и указать количество мест.' if manage else 'Здесь появится расписание, когда команда добавит события.' }}</p>
+</section>
+{% else %}
+<section class="panel planner">
+<div class="picker">
+<form action="/schedule" method="get">
+<input type="hidden" name="day" value="{{ selected }}">
+<select name="event_id" aria-label="Событие" data-switch>
+{% for e in events %}<option value="{{ e.id }}" {{ 'selected' if e.id==event.id }}>{{ e.name }}</option>{% endfor %}
+</select></form>
+{% if manage %}<button class="light" data-open="settings">Настройки</button>{% endif %}
+<div class="actions">
+{% if manage %}
+<button class="light" data-edit="week" {{ 'disabled' if week[-1]<today }}>Изменить неделю</button>
+<button data-open="fill">Заполнить по шаблону</button>
+{% endif %}
+</div></div>
+<div class="week-nav">
+<a href="?event_id={{ event.id }}&day={{ before }}" aria-label="Предыдущая неделя">‹</a>
+<a href="?event_id={{ event.id }}&day={{ after }}" aria-label="Следующая неделя">›</a>
+<strong>{{ months[selected.month-1] }} {{ selected.year }}</strong>
+<a class="today" href="?event_id={{ event.id }}">Сегодня</a>
+<form method="get" action="/schedule"><input type="hidden" name="event_id" value="{{ event.id }}"><input type="date" name="day" aria-label="Перейти к дате" value="{{ selected }}" data-switch></form>
+</div>
+{% if summary %}
+<details class="summary"><summary>Добавлено сеансов: {{ added }} · Результат по датам</summary>
+{% for d,message in summary %}<p>{{ d.strftime('%d.%m.%Y') }} — {{ message }}</p>{% endfor %}</details>
+{% endif %}
+<div class="week" data-grid='{{ grid|tojson }}' data-today="{{ today }}">
+{% for d in week %}
+<div class="day {{ 'current-day' if d==today }} {{ 'past-day' if d<today }}">
+<div class="day-head">{{ weekdays[loop.index0] }} <strong>{{ d.strftime('%d.%m') }}</strong></div>
+{% for slot in grid[d.isoformat()] %}
+<div class="slot {{ 'muted' if slot.past or not slot.open }}">
+<strong>{{ slot.time }}</strong>
+<small>{{ slot.used }} из {{ slot.capacity }} мест</small>
+{% if slot.past %}<small>Прошёл</small>{% elif not slot.open %}<small>Приём закрыт</small>
+{% elif manage %}
+<form method="post" action="/sessions/{{ slot.id }}/close">{{ revision() }}<button class="stop">Закрыть приём</button></form>
+{% endif %}</div>
+{% endfor %}
+{% if d>=today and manage %}
+<button class="edit-day" data-edit="{{ d }}" aria-label="Правка {{ d.strftime('%d.%m') }}">{{ 'Изменить' if grid[d.isoformat()] else '＋ Время' }}</button>
+{% elif not grid[d.isoformat()] %}<span class="dash">—</span>{% endif %}
+</div>
+{% endfor %}
+</div></section>
+{% if manage %}
+<dialog class="wide" id="settings"><button class="close" data-close aria-label="Закрыть">×</button><h2>{{ event.name }}</h2>{{ field_editor(event) }}</dialog>
+<dialog class="wide" id="edit-days"><button class="close" data-close aria-label="Закрыть">×</button><h2>Правка расписания</h2>
+<p>Укажите время по Москве и число мест. При удалении времени приём закроется. Сеанс с записями можно только закрыть или изменить его лимит.</p>
+<form action="/events/{{ event.id }}/days" method="post" id="manual">{{ revision() }}<input type="hidden" name="days"><div id="day-rows"></div><button>Сохранить расписание</button></form>
+</dialog>
+<dialog class="wide" id="fill"><button class="close" data-close aria-label="Закрыть">×</button><h2>Заполнить по шаблону</h2>
+<form method="post" id="automatic" action="/events/{{ event.id }}/fill">{{ revision() }}<input type="hidden" name="slots">
+<div class="pair"><label>Дата в периоде<input type="date" name="day" required value="{{ selected }}"></label><label>Период<select name="period"><option value="week">Неделя</option><option value="month">Месяц</option></select></label></div>
+<p>Одинаковые сеансы появятся на пустых будущих датах выбранной недели или месяца. Сегодня и дни с настройками будут пропущены.</p>
+<h3>Время и места</h3><div id="fill-rows"></div><button>Заполнить</button>
+</form></dialog>
+{% endif %}
+{% endif %}
+{% if manage %}
+<dialog class="wide" id="create-event"><button class="close" data-close aria-label="Закрыть">×</button><h2>Новое событие</h2>{{ field_editor(none) }}</dialog>
+<template id="custom-row"><div class="custom"><input aria-label="Вопрос" placeholder="Ваш вопрос" required><label><input type="checkbox">Обязательно</label><button type="button" class="remove" aria-label="Убрать вопрос">×</button></div></template>
+<template id="time-row"><div class="time-row"><input type="time" required aria-label="Начало по МСК"><input type="number" required min="1" aria-label="Количество мест" placeholder="Мест"><label><input type="checkbox" checked>Открыт</label><button type="button" class="remove" aria-label="Убрать время">×</button></div></template>
+{% endif %}
+<script defer src="/static/schedule.js"></script>
 {% endblock %}

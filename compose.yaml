@@ -14,20 +14,5 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
-  test-db:
-    profiles: [test]
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: eventcrm_test
-      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?create .env}
-    ports:
-      - "127.0.0.1:55433:5432"
-    tmpfs:
-      - /var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d eventcrm_test"]
-      interval: 2s
-      timeout: 3s
-      retries: 20
 volumes:
   data:

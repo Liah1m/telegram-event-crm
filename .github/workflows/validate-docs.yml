@@ -10,6 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --check apps/frontend/static/schedule.js
       - run: node scripts/validate-docs.mjs
       - run: node --test tests/unit/validate-docs.test.mjs tests/unit/create-project.test.mjs
       - name: Проверить чистый старт шаблона
@@ -27,12 +28,12 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: eventcrm_test
+          POSTGRES_DB: eventcrm
           POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
         ports:
           - 5432/tcp
         options: >-
-          --health-cmd "pg_isready -U postgres -d eventcrm_test"
+          --health-cmd "pg_isready -U postgres -d eventcrm"
           --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
@@ -46,9 +47,8 @@ jobs:
       - run: uv run --locked python -m compileall -q apps
       - name: Миграции и тесты
         env:
-          TEST_DATABASE_URL: postgresql+psycopg://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/eventcrm_test
+          DATABASE_URL: postgresql+psycopg://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/eventcrm
         run: |
-          export DATABASE_URL="$TEST_DATABASE_URL"
           uv run --locked alembic upgrade head
           uv run --locked alembic check
           uv run --locked pytest -q

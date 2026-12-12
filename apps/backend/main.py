@@ -1,51 +1,37 @@
-import hashlib
-import os
 import secrets
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Annotated
 
 from argon2.exceptions import VerifyMismatchError
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from .access import ROLES, allowed, engine, hasher, new_account, record
+from .access import allowed, hasher, new_account, record
 from .models import Account, WebSession
+from .schedule_routes import router
+from .web import (
+    COOKIE,
+    DB,
+    FRONT,
+    SECURE,
+    TTL,
+    Form,
+    Problem,
+    authorize,
+    cookie,
+    csrf,
+    csrf_check,
+    digest,
+    page,
+    session_key,
+)
 
-FRONT = Path(__file__).resolve().parents[1] / "frontend"
-views = Jinja2Templates(directory=FRONT)
-views.env.globals.update(roles=ROLES, allowed=allowed)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=FRONT / "static"), name="static")
-SECURE = os.getenv("CRM_LOCAL_HTTP") != "1"
-COOKIE = "__Host-crm" if SECURE else "crm"
-TTL = 12 * 3600
+app.include_router(router)
 DUMMY = hasher.hash(secrets.token_urlsafe())
-
-
-def digest(value: str):
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-def cookie(response, key, value, age=TTL):
-    response.set_cookie(key, value, max_age=age, httponly=True, secure=SECURE, samesite="lax")
-    return response
-
-
-def page(request, template, status=200, **values):
-    return views.TemplateResponse(
-        request=request, name=template, context=values, status_code=status
-    )
-
-
-class Problem(Exception):
-    def __init__(self, status, message):
-        self.status, self.message = status, message
 
 
 @app.exception_handler(Problem)
@@ -62,50 +48,6 @@ async def headers(request: Request, call_next):
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
-
-
-def database():
-    with Session(engine) as db:
-        yield db
-
-
-DB = Annotated[Session, Depends(database)]
-
-
-async def form_data(request: Request):
-    async with request.form(max_files=0, max_fields=8) as form:
-        return dict(form)
-
-
-Form = Annotated[dict, Depends(form_data)]
-
-
-def csrf_check(form, expected):
-    if not expected or not secrets.compare_digest(form.get("csrf", "").encode(), expected.encode()):
-        raise Problem(403, "Обновите страницу и повторите действие.")
-
-
-def session_key(request):
-    return digest(request.cookies.get(COOKIE, ""))
-
-
-def csrf(request):
-    return digest("csrf:" + request.cookies.get(COOKIE, ""))
-
-
-def authorize(request, db, action, form=None):
-    if form is not None:
-        csrf_check(form, csrf(request))
-    user = db.scalar(
-        select(Account)
-        .join(WebSession)
-        .where(WebSession.token_hash == session_key(request), WebSession.expires_at > func.now())
-    )
-    if not user or not allowed(user, action):
-        raise Problem(
-            403, "Для этого действия нужен доступ. Войдите под подходящей учётной записью."
-        )
-    return user
 
 
 def login_form(request, error=None):
@@ -173,12 +115,6 @@ def index(request: Request, db: DB):
     except Problem:
         return RedirectResponse("/login", 303)
     return RedirectResponse("/team" if allowed(user, "team.read") else "/schedule", 303)
-
-
-@app.get("/schedule")
-def schedule(request: Request, db: DB):
-    user = authorize(request, db, "schedule.read")
-    return page(request, "schedule.html", user=user, csrf=csrf(request))
 
 
 @app.get("/team")

@@ -1,67 +1,13 @@
-import re
 from secrets import token_urlsafe
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from apps.backend.access import bootstrap, engine
-from apps.backend.main import app, database
+from apps.backend.access import bootstrap
 from apps.backend.models import Account, Audit
 
-
-@pytest.fixture(scope="session", autouse=True)
-def migrate():
-    command.upgrade(Config("alembic.ini"), "head")
-
-
-@pytest.fixture
-def team():
-    # Каждый HTTP-запрос фиксирует свой savepoint внутри откатываемого теста.
-    with engine.connect() as conn:
-        outer = conn.begin()
-
-        def sessions():
-            with Session(bind=conn, join_transaction_mode="create_savepoint") as db:
-                yield db
-
-        app.dependency_overrides[database] = sessions
-        password = token_urlsafe()
-        try:
-            with Session(bind=conn, join_transaction_mode="create_savepoint") as db, db.begin():
-                bootstrap(db, "lead", password)
-            yield conn, password
-        finally:
-            app.dependency_overrides.clear()
-            outer.rollback()
-
-
-def browser():
-    return TestClient(app, base_url="https://testserver", follow_redirects=False)
-
-
-def token(response):
-    assert response.status_code == 200
-    return re.search(r'name="csrf" value="([^"]+)"', response.text)[1]
-
-
-def login(name, password, expected=303):
-    client = browser()
-    response = client.post(
-        "/login", data={"csrf": token(client.get("/login")), "login": name, "password": password}
-    )
-    assert response.status_code == expected
-    if expected == 303:
-        assert "HttpOnly" in response.headers["set-cookie"]
-        assert "Secure" in response.headers["set-cookie"]
-    return client
-
-
-def post(client, path, **data):
-    return client.post(path, data={"csrf": token(client.get("/schedule")), **data})
+from .helpers import browser, login, post
 
 
 def member_id(conn, name):
