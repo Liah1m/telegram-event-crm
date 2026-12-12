@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Команда{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>Команда</h1><p>Учётные записи и права доступа</p></div>
+<button data-open="invite"><span aria-hidden="true">＋</span> Добавить участника</button></div>
+<section class="panel">
+<div class="tools"><strong>Все участники <span class="count">{{ members|length }}</span></strong>
+<input type="search" aria-label="Поиск по логину" placeholder="Поиск по логину" id="search"></div>
+<div class="row labels"><span>Участник</span><span>Роль</span><span>Доступ</span><span></span></div>
+{% for member in members %}
+<div class="row member" data-login="{{ member.login }}">
+<div class="name"><b class="avatar {{ member.role }}">{{ member.login[0]|upper }}</b><strong>{{ member.login }}</strong>{% if member.id == user.id %}<small>Вы</small>{% endif %}</div>
+<span>{{ roles[member.role] }}</span>
+<span class="badge {{ 'off' if not member.active }}">{{ 'Активен' if member.active else 'Заблокирован' }}</span>
+{% if member.role != "owner" %}
+<button class="light" data-open="edit-{{ member.id }}">Изменить</button>
+<dialog id="edit-{{ member.id }}" aria-label="Изменить доступ">
+<button class="close" aria-label="Закрыть" data-close>×</button>
+<h2>{{ member.login }}</h2><p>Изменение роли или блокировка завершит все сеансы участника.</p>
+<form action="/team/{{ member.id }}/role" method="post">{{ token() }}
+<label>Роль<select name="role">{% for key in ['employee','admin'] %}<option value="{{ key }}" {{ 'selected' if member.role == key }}>{{ roles[key] }}</option>{% endfor %}</select></label>
+<button>Сохранить роль</button></form>
+<form action="/team/{{ member.id }}/status" method="post">{{ token() }}
+<input type="hidden" name="active" value="{{ 'false' if member.active else 'true' }}">
+<button class="light {{ 'danger' if member.active }}">{{ 'Заблокировать' if member.active else 'Разблокировать' }}</button></form>
+</dialog>
+{% endif %}</div>
+{% endfor %}
+<p hidden id="no-results">Участников с таким логином нет.</p>
+</section>
+<dialog id="invite" aria-label="Новый участник">
+<button class="close" data-close aria-label="Закрыть">×</button>
+<h2>Новый участник</h2>
+<form method="post" action="/team">{{ token() }}
+<label>Логин<input name="login" required maxlength="80" autocomplete="off"></label>
+<label>Пароль<input type="password" name="password" required autocomplete="new-password"></label>
+<label>Роль<select name="role"><option value="employee">Сотрудник</option><option value="admin">Администратор</option></select></label>
+<p>Администратор также может менять события и расписание.</p>
+<button>Добавить участника</button>
+</form></dialog>
+{% endblock %}

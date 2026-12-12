@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Кабинет{% endblock %} · Event CRM</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/ui.js"></script>
+</head>
+<body>
+{% macro brand() %}<div class="brand"><i aria-hidden="true"></i>Event <span>CRM</span></div>{% endmacro %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% if user %}
+<header><div class="bar">{{ brand() }}
+<nav aria-label="Разделы">
+<a href="/schedule" {% if request.url.path == '/schedule' %}aria-current="page"{% endif %}>Расписание</a>
+{% if allowed(user,'team.read') %}<a href="/team" {% if request.url.path == '/team' %}aria-current="page"{% endif %}>Команда</a>{% endif %}
+</nav>
+<div class="account"><strong>{{ user.login }}</strong><small>{{ roles[user.role] }}</small></div>
+<form method="post" action="/logout">{{ token() }}<button class="light">Выйти</button></form>
+</div></header>
+{% endif %}
+<main>{% block content %}{% endblock %}</main>
+</body></html>

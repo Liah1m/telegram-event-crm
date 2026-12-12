@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="entry">
+<section class="art">{{ brand() }}
+<div class="calendar" aria-hidden="true"><div class="binder"></div>
+<div class="grid">{% for i in range(1,29) %}<span>{{ i }}</span>{% endfor %}</div>
+<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="#d4fc86"/><path d="M22 40l12 12 25-26" fill="none" stroke="#133d35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="caption">Расписание и клиенты<br>в одном кабинете</div>
+</section>
+<section class="signin">
+{{ brand() }}
+<h1>Вход в кабинет</h1>
+<p>Используйте учётную запись команды.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/login">{{ token() }}
+<label>Логин<input name="login" required maxlength="80" autocomplete="username" autofocus></label>
+<label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
+<button>Войти <span aria-hidden="true">→</span></button>
+</form>
+</section>
+</div>
+{% endblock %}

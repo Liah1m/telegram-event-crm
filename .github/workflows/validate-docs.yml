@@ -1,4 +1,4 @@
-name: Проверка документации
+name: Проверка Event CRM
 on: [push, pull_request]
 permissions:
   contents: read
@@ -21,3 +21,34 @@ jobs:
             test -z "$(git remote)"
             node scripts/validate-docs.mjs
           fi
+  application:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: eventcrm_test
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d eventcrm_test"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.28"
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run --locked ruff check apps tests scripts/local-env.py
+      - run: uv run --locked ruff format --check apps tests scripts/local-env.py
+      - run: uv run --locked python -m compileall -q apps
+      - name: Миграции и тесты
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/eventcrm_test
+        run: |
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          uv run --locked alembic upgrade head
+          uv run --locked alembic check
+          uv run --locked pytest -q
