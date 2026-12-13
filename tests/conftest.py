@@ -17,6 +17,8 @@ schema = "pytest_" + uuid4().hex
 isolated = url.update_query_dict({"options": f"-csearch_path={schema}"})
 os.environ["DATABASE_URL"] = isolated.render_as_string(hide_password=False)
 os.environ.pop("CRM_LOCAL_HTTP", None)
+os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+os.environ.pop("TELEGRAM_WEBHOOK_SECRET", None)
 
 
 @pytest.fixture(scope="session")

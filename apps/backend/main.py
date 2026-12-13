@@ -1,4 +1,7 @@
+import asyncio
+import os
 import secrets
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 from argon2.exceptions import VerifyMismatchError
@@ -8,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from . import client_routes, telegram
+from . import client_routes, reminders, telegram
 from .access import allowed, hasher, new_account, record
 from .models import Account, WebSession
 from .schedule_routes import router
@@ -29,7 +32,23 @@ from .web import (
     session_key,
 )
 
-app = FastAPI(lifespan=telegram.lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def lifespan(app):
+    cleanup = asyncio.create_task(telegram.cleanup())
+    stop = asyncio.Event()
+    worker = asyncio.create_task(reminders.run(stop)) if os.getenv("TELEGRAM_BOT_TOKEN") else None
+    try:
+        yield
+    finally:
+        stop.set()
+        cleanup.cancel()
+        await asyncio.gather(cleanup, return_exceptions=True)
+        if worker:
+            await worker
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=FRONT / "static"), name="static")
 app.include_router(router)
 app.include_router(client_routes.router)

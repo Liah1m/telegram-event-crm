@@ -40,7 +40,11 @@ class EditUnavailable(DeliveryError):
     pass
 
 
-class RecipientUnavailable(DeliveryError):
+class RequestRejected(DeliveryError):
+    pass
+
+
+class RecipientUnavailable(RequestRejected):
     pass
 
 
@@ -74,6 +78,8 @@ def call(method, payload):
                 raise EditUnavailable
         if method in ("sendMessage", "editMessageText") and response.status in (400, 403):
             raise RecipientUnavailable
+        if 400 <= response.status < 500 and data.get("ok") is False:
+            raise RequestRejected
         if response.status != 200 or not data.get("ok"):
             raise DeliveryError
         return data["result"]
@@ -244,17 +250,6 @@ async def cleanup():
         except SQLAlchemyError:
             logger.warning("Не удалось очистить истёкшие диалоги.")
         await asyncio.sleep(60)
-
-
-@contextlib.asynccontextmanager
-async def lifespan(app):
-    task = asyncio.create_task(cleanup())
-    try:
-        yield
-    finally:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
 
 
 def poll():
