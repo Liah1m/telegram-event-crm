@@ -23,7 +23,7 @@
 
 | Пакет | Что утверждено | Основание |
 | --- | --- | --- |
-| v4 | Весь пакет из коммита `48aefb0`, включая шесть спецификаций | 12.12.2026 пользователь утвердил представленную редакцию v4 |
+| v4 | Весь пакет из коммита [`72daa4e`](https://github.com/Liah1m/telegram-event-crm/commit/72daa4e), включая шесть спецификаций | 12.12.2026 пользователь утвердил представленную редакцию v4 |
 
 ## Решения по функциям
 
@@ -35,16 +35,16 @@
 
 ## Принятые модули
 
-| Модуль | Ревизия | Локальный коммит |
+| Модуль | Ревизия | Коммит |
 | --- | --- | --- |
-| [Доступ](specs/access/tasks.md#приёмка) | v2 | `1355d8c` |
-| [Расписание](specs/schedule/tasks.md#приёмка) | v4 | `d4dece3` |
-| [Telegram](specs/booking/tasks.md#приёмка-v5) | v5 | `6e97949` |
-| [Кабинет](specs/clients/tasks.md#приёмка-v5) | v5 | `1d743cb` |
-| [Напоминания](specs/reminders/tasks.md#приёмка-v1) | v1 | `1bc5446` |
-| [Отчётность](specs/reports/tasks.md#приёмка-v1) | v1 | `228f674` |
+| [Доступ](specs/access/tasks.md#приёмка) | v2 | [`55ec9be`](https://github.com/Liah1m/telegram-event-crm/commit/55ec9be) |
+| [Расписание](specs/schedule/tasks.md#приёмка) | v4 | [`c298670`](https://github.com/Liah1m/telegram-event-crm/commit/c298670) |
+| [Telegram](specs/booking/tasks.md#приёмка-v5) | v5 | [`c0159a7`](https://github.com/Liah1m/telegram-event-crm/commit/c0159a7) |
+| [Кабинет](specs/clients/tasks.md#приёмка-v5) | v5 | [`0d34628`](https://github.com/Liah1m/telegram-event-crm/commit/0d34628) |
+| [Напоминания](specs/reminders/tasks.md#приёмка-v1) | v1 | [`86d0fb9`](https://github.com/Liah1m/telegram-event-crm/commit/86d0fb9) |
+| [Отчётность](specs/reports/tasks.md#приёмка-v1) | v1 | [`44e2d71`](https://github.com/Liah1m/telegram-event-crm/commit/44e2d71) |
 
-13.12.2026 пользователь принял кабинет v5, оформление сайта и Telegram по макету №1, диалог v5, напоминания v1 и отчётность v1. Прежние редакции Telegram v3 и v4 сохранены в `74cb199` и `60c5a33`, кабинета v4 — в `cb6039f`. Идентификаторы относятся к локальной истории разработки. В [GitHub](https://github.com/Liah1m/event-crm) история проекта ведётся отдельно от исходного шаблона.
+13.12.2026 пользователь принял кабинет v5, оформление сайта и Telegram по макету №1, диалог v5, напоминания v1 и отчётность v1. Прежние редакции Telegram v3 и v4 сохранены в [`3ef8bea`](https://github.com/Liah1m/telegram-event-crm/commit/3ef8bea) и [`e861c9c`](https://github.com/Liah1m/telegram-event-crm/commit/e861c9c), кабинета v4 — в [`d820f24`](https://github.com/Liah1m/telegram-event-crm/commit/d820f24).
 
 ## Продолжение
 

@@ -1,6 +1,6 @@
 # Event CRM
 
-[![CI](https://github.com/Liah1m/event-crm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Liah1m/event-crm/actions/workflows/ci.yml)
+[![CI](https://github.com/Liah1m/telegram-event-crm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Liah1m/telegram-event-crm/actions/workflows/ci.yml)
 `Python 3.12` · `FastAPI` · `PostgreSQL 17` · `SQLAlchemy` · `Jinja2`
 
 CRM для групповых занятий и мероприятий. Клиенты записываются через Telegram, команда управляет расписанием и посещаемостью в веб-кабинете.
@@ -31,8 +31,8 @@ CRM для групповых занятий и мероприятий. Клие
 **Первый запуск**
 
 ```sh
-git clone https://github.com/Liah1m/event-crm.git
-cd event-crm
+git clone https://github.com/Liah1m/telegram-event-crm.git
+cd telegram-event-crm
 uv python install 3.12
 uv sync --locked
 uv run --locked scripts/local-env.py
