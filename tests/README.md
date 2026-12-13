@@ -1,11 +1,17 @@
 # Тесты Event CRM
 
-Выполните [первый запуск](../README.md#запуск) до шага создания владельца. Тесты создают свои учётные записи во временной схеме локальной базы eventcrm. Для Telegram используются имитации ответов API.
+Для запуска тестов на компьютере нужны uv 0.11.28 и Docker Compose. Используйте отдельную рабочую копию проекта для тестов. Тесты создают свои учётные записи во временной схеме локальной базы eventcrm. Для Telegram используются имитации ответов API.
 
 ## Запуск из корня проекта
 
+Команду создания .env выполняйте только в чистой копии. Для повторных запусков сохраните этот файл. Порт 55432 должен быть свободен.
+
 ```sh
-docker compose up -d --wait db
+uv python install 3.12
+uv sync --locked
+uv run --locked scripts/local-env.py
+docker compose -p event-crm-tests -f compose.yaml -f compose.dev.yaml up -d --wait db
+uv run --locked --env-file .env alembic upgrade head
 uv run --locked --env-file .env alembic check
 uv run --locked --env-file .env pytest -q
 ```

@@ -44,3 +44,13 @@ jobs:
           uv run --locked alembic upgrade head
           uv run --locked alembic check
           uv run --locked pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose up --build -d --wait
+      - run: docker compose exec -T web alembic check
+      - run: curl --fail --silent --output /dev/null http://127.0.0.1:8000/login
+      - if: always()
+        run: docker compose down

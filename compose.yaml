@@ -4,15 +4,67 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: eventcrm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?create .env}
-    ports:
-      - "127.0.0.1:55432:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - data:/var/lib/postgresql/data
+      - credentials:/run/crm
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        file=/run/crm/pgpass
+        if [ ! -s "$$file" ]; then
+          if [ -z "$$POSTGRES_PASSWORD" ]; then
+            if [ -s "$$PGDATA/PG_VERSION" ]; then
+              echo "Для прежнего тома восстановите POSTGRES_PASSWORD в .env" >&2
+              exit 1
+            fi
+            POSTGRES_PASSWORD=$$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+          fi
+          umask 077
+          printf 'db:5432:eventcrm:postgres:%s\n' "$$POSTGRES_PASSWORD" > "$$file.tmp"
+          chown 10001:10001 "$$file.tmp"
+          mv "$$file.tmp" "$$file"
+        fi
+        POSTGRES_PASSWORD=$$(cut -d: -f5- "$$file")
+        export POSTGRES_PASSWORD
+        exec docker-entrypoint.sh postgres
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d eventcrm"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d eventcrm"]
       interval: 2s
       timeout: 3s
+      retries: 30
+
+  web:
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres@db:5432/eventcrm
+      PGPASSFILE: /run/crm/pgpass
+      CRM_LOCAL_HTTP: "1"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    volumes:
+      - credentials:/run/crm:ro
+    ports:
+      - "127.0.0.1:${CRM_PORT:-8000}:8000"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        alembic upgrade head
+        if [ -n "$$TELEGRAM_BOT_TOKEN" ]; then
+          python -m apps.backend.telegram &
+        fi
+        exec uvicorn apps.backend.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/login', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
       retries: 20
+
 volumes:
   data:
+  credentials:

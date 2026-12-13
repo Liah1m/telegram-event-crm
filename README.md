@@ -26,39 +26,44 @@ CRM для групповых занятий и мероприятий. Клие
 
 ## Запуск
 
-Понадобятся Git, Docker с Compose и uv 0.11.28. Для локального запуска сайта токен Telegram не нужен.
+Нужны **Git** и **Docker** с поддержкой `docker compose up --wait`. Если используете Docker Desktop, запустите его.
 
-**Первый запуск**
+**1. Клонируйте репозиторий**
 
 ```sh
 git clone https://github.com/Liah1m/telegram-event-crm.git
 cd telegram-event-crm
-uv python install 3.12
-uv sync --locked
-uv run --locked scripts/local-env.py
-docker compose up -d --wait db
-uv run --locked --env-file .env alembic upgrade head
-uv run --locked --env-file .env python -m apps.backend.access
-```
-
-Последняя команда создаёт владельца. Введите логин и пароль.
-
-**Веб-кабинет** · [Открыть страницу входа](http://127.0.0.1:8000/login)
-
-```sh
-docker compose up -d --wait db
-uv run --locked --env-file .env uvicorn apps.backend.main:app --host 127.0.0.1 --port 8000
 ```
 
 <a id="telegram-для-локальной-проверки"></a>
 
-**Telegram-бот и напоминания**
+**2. До первого запуска добавьте токен Telegram-бота в `.env`**
 
-Добавьте `TELEGRAM_BOT_TOKEN` в `.env`, перезапустите веб-кабинет и запустите бота во втором терминале из корня проекта.
+Скопируйте [`.env.example`](.env.example) в `.env` в корне проекта. Вставьте токен от [@BotFather](https://t.me/BotFather) после знака `=` и сохраните файл.
+
+```dotenv
+TELEGRAM_BOT_TOKEN=
+```
+
+Для запуска только веб-кабинета пропустите этот шаг. Без токена бот и напоминания отключены.
+
+**3. Запустите проект одной командой**
 
 ```sh
-uv run --locked --env-file .env python -m apps.backend.telegram
+docker compose up --build -d --wait
 ```
+
+Docker подготовит окружение, установит зависимости, запустит PostgreSQL, применит миграции и поднимет приложение.
+
+**4. Создайте владельца и задайте пароль** · Один раз
+
+```sh
+docker compose exec web python -m apps.backend.access
+```
+
+Введите логин и дважды пароль. Пароль при вводе не отображается. Откройте [веб-кабинет](http://127.0.0.1:8000/login).
+
+Остановка с сохранением данных — `docker compose down`.
 
 ## Карта проекта и архитектура
 
