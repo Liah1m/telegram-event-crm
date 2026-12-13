@@ -7,19 +7,19 @@
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/ui.js"></script>
 </head>
-<body>
-{% macro brand() %}<div class="brand"><i aria-hidden="true"></i>Event <span>CRM</span></div>{% endmacro %}
+<body{% if user %} class="workspace"{% endif %}>
+{% macro brand() %}<div class="brand"><i aria-hidden="true"></i>Event CRM</div>{% endmacro %}
 {% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
 {% if user %}
 <header><div class="bar">{{ brand() }}
 <nav aria-label="Разделы">
-<a href="/schedule" {% if request.url.path == '/schedule' %}aria-current="page"{% endif %}>Расписание</a>
-<a href="/bookings" {% if request.url.path == '/bookings' %}aria-current="page"{% endif %}>Записи</a>
-<a href="/clients" {% if request.url.path.startswith('/clients') %}aria-current="page"{% endif %}>Клиенты</a>
-{% if allowed(user,'team.read') %}<a href="/team" {% if request.url.path == '/team' %}aria-current="page"{% endif %}>Команда</a>{% endif %}
+<a href="/schedule" {% if request.url.path == '/schedule' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18"/></svg>Расписание</a>
+<a href="/bookings" {% if request.url.path == '/bookings' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12q2 0 2 2v14q0 2-2 2H6q-2 0-2-2V5q0-2 2-2M8 8h8m-8 4h8m-8 4h5"/></svg>Записи</a>
+<a href="/clients" {% if request.url.path.startswith('/clients') %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a6 5 0 0 0-6-5H8a6 5 0 0 0-6 5v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a3.5 3.5 0 0 1 0 7m1 4q4 1 4 6"/></svg>Клиенты</a>
+{% if allowed(user,'team.read') %}<a href="/team" {% if request.url.path == '/team' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21v-2a6 5 0 0 1 12 0v2M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 7a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M2 20q0-4 3-4m17 4q0-4-3-4"/></svg>Команда</a>{% endif %}
 </nav>
-<div class="account"><strong>{{ user.login }}</strong><small>{{ roles[user.role] }}</small></div>
-<form method="post" action="/logout">{{ token() }}<button class="light">Выйти</button></form>
+<div class="identity"><b class="avatar" aria-hidden="true">{{ user.login[0]|upper }}</b><div class="account"><strong>{{ user.login }}</strong><small>{{ roles[user.role] }}</small></div>
+<form method="post" action="/logout">{{ token() }}<button class="light">Выйти</button></form></div>
 </div></header>
 {% endif %}
 <main>{% block content %}{% endblock %}</main>

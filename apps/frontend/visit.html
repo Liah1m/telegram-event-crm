@@ -1,0 +1,31 @@
+{% macro details(row, person, slot, event, suffix='') %}
+<dialog id="visit-{{ row.id }}" class="wide visit-info" aria-label="Запись №{{ row.id }}">
+<button class="close" data-close aria-label="Закрыть">×</button>
+<h2>{{ event.name }}</h2><p>{{ stamp(slot.starts_at) }}</p>
+<h3><a href="/clients/{{ person.id }}">{{ person.full_name or 'Клиент №' ~ person.id }}</a></h3>
+<p>{{ person.phone or '—' }} · {{ person.email or '—' }}</p>
+{% for answer in row.answers %}<p><b>{{ answer.label }}</b> · {{ answer.value }}</p>{% endfor %}
+<h3>{{ statuses[row.status] }} · №{{ row.id }}</h3>
+{% if row.status != 'cancelled' %}
+{% if slot.starts_at > now %}
+<p>Сообщите клиенту о переносе или отмене самостоятельно.</p>
+<a class="primary" href="/bookings?move={{ row.id }}{% if suffix %}&amp;view=list{% else %}&amp;event_id={{ event.id }}&amp;day={{ selected }}{% endif %}">Перенести запись</a>
+<details><summary>Отменить запись</summary>
+<p>Место освободится. Отменить визит?</p>
+<form action="/bookings/{{ row.id }}/cancel{{ suffix }}" method="post">{{ token() }}
+<input type="hidden" name="assignment_version" value="{{ row.assignment_version }}">
+<button class="light danger">Подтвердить отмену</button></form></details>
+{% else %}
+<form method="post" class="pair" action="/bookings/{{ row.id }}/attendance{{ suffix }}">{{ token() }}
+<button name="status" value="attended">Посетил</button><button class="light" name="status" value="no_show">Неявка</button>
+</form>
+{% endif %}{% endif %}
+</dialog>
+{% endmacro %}
+
+{% macro views(weekly) %}
+<div class="view-switch" role="group" aria-label="Вид записей">
+<a href="/bookings" {% if weekly %}aria-current="page"{% endif %}>Неделя</a>
+<a href="/bookings?view=list" {% if not weekly %}aria-current="page"{% endif %}>Список</a>
+</div>
+{% endmacro %}

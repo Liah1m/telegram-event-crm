@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Записи{% endblock %}
+{% block content %}
+{% from "week-controls.html" import event_picker, week_nav, occupancy with context %}
+{% from "visit.html" import views, details with context %}
+{% macro visitor(row, person) %}
+<button class="visitor {{ row.status }}" data-open="visit-{{ row.id }}">
+<strong>{{ person.full_name or 'Клиент №' ~ person.id }}</strong>
+<small>{{ statuses[row.status] }}</small>
+</button>
+{% endmacro %}
+<div class="heading">
+<div><h1>Записи</h1><p>Неделя с {{ week[0].strftime('%d.%m') }} по {{ week[-1].strftime('%d.%m') }} · МСК</p></div>
+<div class="booking-actions">{{ views(true) }}
+{% if event %}<a class="primary" href="/bookings?new&amp;event_id={{ event.id }}&amp;day={{ selected }}">+ Новая запись</a>{% endif %}</div>
+</div>
+{% if not event %}
+<section class="panel empty first-event"><h2>Событий пока нет</h2>
+<p>Здесь появятся сеансы, когда команда добавит событие и время.</p>
+<a href="/schedule">Открыть расписание</a></section>
+{% else %}
+<section class="panel planner booking-week">
+<div class="booking-toolbar">{{ event_picker('/bookings') }}{{ week_nav() }}</div>
+<div class="week">
+{% for d in week %}
+<div class="day {{ 'current-day' if d==today }} {{ 'past-day' if d<today }}">
+<div class="day-head">{{ weekdays[loop.index0] }} <strong>{{ d.strftime('%d.%m') }}</strong></div>
+{% for slot in grid[d.isoformat()] %}
+{% set entries = participants.get(slot.id, []) %}
+<article id="slot-{{ slot.id }}" class="slot {{ 'muted' if slot.past or not slot.open else 'full' if slot.used >= slot.capacity else 'available' }}">
+{{ occupancy(slot) }}
+{% if slot.past %}<small>Прошёл</small>{% elif not slot.open %}<small>Приём закрыт</small>{% endif %}
+{% for row, person in entries[:3] %}{{ visitor(row, person) }}{% endfor %}
+{% if entries|length > 3 %}
+<details class="other-visits"><summary>Все записи ({{ entries|length }})</summary>
+{% for row, person in entries[3:] %}{{ visitor(row, person) }}{% endfor %}
+</details>
+{% endif %}
+{% for row, person in entries %}{{ details(row, person, slots[slot.id], event) }}{% endfor %}
+{% if slot.open and not slot.past and slot.used < slot.capacity %}
+<a class="slot-link" href="/bookings?new&amp;slot={{ slot.id }}&amp;event_id={{ event.id }}&amp;day={{ d }}">+ Записать</a>
+{% endif %}
+</article>
+{% else %}<span class="no-slots">Нет сеансов</span>{% endfor %}
+</div>
+{% endfor %}
+</div></section>
+{% endif %}
+{% endblock %}

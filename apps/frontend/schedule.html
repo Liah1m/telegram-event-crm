@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Расписание{% endblock %}
 {% block content %}
+{% from "week-controls.html" import event_picker, week_nav, occupancy with context %}
 {% set manage = allowed(user,'schedule.manage') %}
 {% macro revision() %}{{ token() }}<input type="hidden" name="revision" value="{{ event.revision }}">{% endmacro %}
 {% macro field_editor(item) %}
@@ -39,31 +40,21 @@
 </div>
 {% if not event %}
 <section class="panel empty first-event">
-<svg viewBox="0 0 64 64" width="70" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#def2e9"/><g stroke="#00684f" fill="none" stroke-width="3" stroke-linecap="round"><rect x="14" y="16" width="36" height="34" rx="6"/><path d="M24 12v8m16-8v8M14 27h36M26 38h12m-6-6v12"/></g></svg>
+<svg viewBox="0 0 64 64" width="70" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#eeedff"/><g stroke="#4644ce" fill="none" stroke-width="3" stroke-linecap="round"><rect x="14" y="16" width="36" height="34" rx="6"/><path d="M24 12v8m16-8v8M14 27h36M26 38h12m-6-6v12"/></g></svg>
 <h2>Событий пока нет</h2><p>{{ 'Создайте первое событие, чтобы добавить время и указать количество мест.' if manage else 'Здесь появится расписание, когда команда добавит события.' }}</p>
 </section>
 {% else %}
 <section class="panel planner">
 <div class="picker">
-<form action="/schedule" method="get">
-<input type="hidden" name="day" value="{{ selected }}">
-<select name="event_id" aria-label="Событие" data-switch>
-{% for e in events %}<option value="{{ e.id }}" {{ 'selected' if e.id==event.id }}>{{ e.name }}</option>{% endfor %}
-</select></form>
-{% if manage %}<button class="light" data-open="settings">Настройки</button>{% endif %}
+{{ event_picker('/schedule') }}
+{% if manage %}<button class="light" data-open="settings" aria-label="Настройки события" title="Настройки события"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>{% endif %}
 <div class="actions">
 {% if manage %}
 <button class="light" data-edit="week" {{ 'disabled' if week[-1]<today }}>Изменить неделю</button>
-<button data-open="fill">Заполнить по шаблону</button>
+<button class="light" data-open="fill">Заполнить по шаблону</button>
 {% endif %}
 </div></div>
-<div class="week-nav">
-<a href="?event_id={{ event.id }}&day={{ before }}" aria-label="Предыдущая неделя">‹</a>
-<a href="?event_id={{ event.id }}&day={{ after }}" aria-label="Следующая неделя">›</a>
-<strong>{{ months[selected.month-1] }} {{ selected.year }}</strong>
-<a class="today" href="?event_id={{ event.id }}">Сегодня</a>
-<form method="get" action="/schedule"><input type="hidden" name="event_id" value="{{ event.id }}"><input type="date" name="day" aria-label="Перейти к дате" value="{{ selected }}" data-switch></form>
-</div>
+{{ week_nav() }}
 {% if summary %}
 <details class="summary"><summary>Добавлено сеансов: {{ added }} · Результат по датам</summary>
 {% for d,message in summary %}<p>{{ d.strftime('%d.%m.%Y') }} — {{ message }}</p>{% endfor %}</details>
@@ -73,24 +64,8 @@
 <div class="day {{ 'current-day' if d==today }} {{ 'past-day' if d<today }}">
 <div class="day-head">{{ weekdays[loop.index0] }} <strong>{{ d.strftime('%d.%m') }}</strong></div>
 {% for slot in grid[d.isoformat()] %}
-<div class="slot {{ 'muted' if slot.past or not slot.open }}">
-<strong>{{ slot.time }}</strong>
-<small>{{ slot.used }} из {{ slot.capacity }} мест</small>
-{% if slot.open and not slot.past and slot.used < slot.capacity %}<a class="slot-link" href="/bookings?new&amp;slot={{ slot.id }}">+ Записать</a>{% endif %}
-{% if slot.used %}
-<button class="stop" data-open="people-{{ slot.id }}">Участники</button>
-<dialog class="wide" id="people-{{ slot.id }}" aria-label="Участники">
-<button class="close" data-close aria-label="Закрыть">×</button>
-<h2>{{ event.name }}</h2><p>{{ d.strftime('%d.%m.%Y') }} · {{ slot.time }} МСК</p>
-{% for booking,client in participants[slot.id] %}
-<section class="participant"><a href="/clients/{{ client.id }}"><strong>{{ client.full_name or 'Клиент №' ~ client.id }}</strong></a>
-{% if client.phone %}<p>{{ client.phone }}</p>{% endif %}
-{% if client.email %}<p>{{ client.email }}</p>{% endif %}
-{% for answer in booking.answers %}<p>{{ answer.label }} — {{ answer.value }}</p>{% endfor %}
-</section>
-{% endfor %}
-</dialog>
-{% endif %}
+<div class="slot {{ 'muted' if slot.past or not slot.open else 'full' if slot.used >= slot.capacity else 'available' }}">
+{{ occupancy(slot) }}
 {% if slot.past %}<small>Прошёл</small>{% elif not slot.open %}<small>Приём закрыт</small>
 {% elif manage %}
 <form method="post" action="/sessions/{{ slot.id }}/close">{{ revision() }}<button class="stop">Закрыть приём</button></form>

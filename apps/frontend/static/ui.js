@@ -1,3 +1,7 @@
+document.querySelectorAll('[data-switch]').forEach(input => {
+  input.addEventListener('change', () => input.form.requestSubmit())
+})
+
 document.querySelectorAll('[data-open]').forEach(button => {
   button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal())
 })

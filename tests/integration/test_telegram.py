@@ -139,6 +139,29 @@ def test_webhook_identity(chat):
     )
 
 
+def test_calendar_and_bot_capacity(team, chat):
+    conn, password = team
+    chat.post(chat.update(key=complete(chat)))
+    owner = login("lead", password)
+    url = "/schedule?day=2031-03-10"
+    html = owner.get(url).text
+    assert 'value="1" max="2"></progress>' in html
+    assert "Занято 1 из 2" in html and "Приём закрыт" in html
+    chat.text("/start")
+    chat.press("Записаться")
+    chat.press("Мастерская")
+    screen = chat.press("10 марта")
+    assert "<b>Мастерская</b>\nШаг 3 из 5" in screen
+    assert "Выберите время · МСК" in screen
+    assert chat.key("15:00 · 1 место")
+    conn.execute(update(Slot).where(Slot.starts_at == chat.now.replace(hour=15)).values(capacity=1))
+    html = owner.get(url).text
+    assert 'class="slot full"' in html and "Мест нет" in html
+    chat.press("Назад")
+    chat.press("10 марта")
+    assert "15:00" not in str(chat.sent[-1]["reply_markup"])
+
+
 def test_full_dialog_and_delivery_retry(team, chat):
     conn, password = team
     key = complete(chat)
@@ -160,7 +183,8 @@ def test_full_dialog_and_delivery_retry(team, chat):
     assert conn.scalar(select(Reminder.state)) == "pending"
     owner = login("lead", password)
     html = owner.get("/schedule?day=2031-03-10").text
-    assert "Участники" in html and "+00000000000" in html
+    assert "Участники" not in html and "+00000000000" not in html
+    assert "+00000000000" in owner.get("/bookings?day=2031-03-10").text
     assert browser().get("/schedule").status_code == 403
     assert "Почта" in chat.choose("16:00")
     chat.press("Пропустить")

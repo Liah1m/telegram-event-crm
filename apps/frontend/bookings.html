@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Карточка клиента' if client else 'Записи' }}{% endblock %}
 {% block content %}
+{% from "visit.html" import views, details with context %}
 <div class="heading">
 <div>{% if client %}<a class="back" href="/clients">← Клиенты</a>
 <h1>{{ client.full_name or 'Клиент №' ~ client.id }}</h1><p>№{{ client.id }} · {{ 'Telegram' if client.telegram_user_id else 'Без Telegram' }}</p>
 {% else %}<h1>Записи <span class="count">{{ rows|length }}</span></h1><p>Общий журнал команды · время по Москве</p>{% endif %}</div>
-<a class="primary" href="/bookings?new{% if client %}&amp;client_id={{ client.id }}{% endif %}">+ Новая запись</a></div>
+<div class="booking-actions">{% if not client %}{{ views(false) }}{% endif %}
+<a class="primary" href="/bookings?new&amp;view=list{% if client %}&amp;client_id={{ client.id }}{% endif %}">+ Новая запись</a></div></div>
 {% if client %}
 <form class="panel profile" action="/clients/{{ client.id }}" method="post">{{ token() }}
 <label>ФИО<input name="full_name" value="{{ client.full_name or '' }}"></label>
@@ -28,28 +30,7 @@
 <small>{{ person.phone or '—' }}</small><small>{{ person.email or '—' }}</small></div>
 <span class="badge {{ row.status }}">{{ statuses[row.status] }}</span>
 <button class="light" data-open="visit-{{ row.id }}">Подробнее</button>
-<dialog id="visit-{{ row.id }}" class="wide visit-info" aria-label="Запись №{{ row.id }}">
-<button class="close" data-close aria-label="Закрыть">×</button>
-<h2>{{ event.name }}</h2><p>{{ stamp(slot.starts_at) }}</p>
-<h3><a href="/clients/{{ person.id }}">{{ person.full_name or 'Клиент №' ~ person.id }}</a></h3>
-<p>{{ person.phone or '—' }} · {{ person.email or '—' }}</p>
-{% for answer in row.answers %}<p><b>{{ answer.label }}</b> · {{ answer.value }}</p>{% endfor %}
-<h3>{{ statuses[row.status] }} · №{{ row.id }}</h3>
-{% if row.status != 'cancelled' %}
-{% if slot.starts_at > now %}
-<p>Сообщите клиенту о переносе или отмене самостоятельно.</p>
-<a class="primary" href="/bookings?move={{ row.id }}">Перенести запись</a>
-<details><summary>Отменить запись</summary>
-<p>Место освободится. Отменить визит?</p>
-<form action="/bookings/{{ row.id }}/cancel" method="post">{{ token() }}
-<input type="hidden" name="assignment_version" value="{{ row.assignment_version }}">
-<button class="light danger">Подтвердить отмену</button></form></details>
-{% else %}
-<form method="post" class="pair" action="/bookings/{{ row.id }}/attendance">{{ token() }}
-<button name="status" value="attended">Посетил</button><button class="light" name="status" value="no_show">Неявка</button>
-</form>
-{% endif %}{% endif %}
-</dialog></article>
+{{ details(row, person, slot, event, '?view=list') }}</article>
 {% endfor %}
 <p id="no-results" {% if rows %}hidden{% endif %}>{{ 'Нет записей по заданным условиям.' if rows else 'Записей пока нет.' }}</p></section>
 {% endblock %}

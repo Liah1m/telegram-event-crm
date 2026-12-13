@@ -1,14 +1,16 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Перенос записи' if move else 'Новая запись' }}{% endblock %}
 {% block content %}
-<div class="workflow"><div class="heading"><div><a href="/bookings" class="back">← Записи</a>
+{% set suffix = '?view=list' if origin.get('view') == 'list' else '' %}
+{% set back = '/bookings?' ~ (origin|urlencode) if origin else '/bookings' %}
+<div class="workflow"><div class="heading"><div><a href="{{ back }}" class="back">← Записи</a>
 <h1>{{ 'Перенос записи' if move else 'Новая запись' }}</h1></div></div>
 <section class="panel booking-form">
 {% if move %}
 <h2>{{ event.name }}</h2><p>{{ client.full_name or 'Клиент №' ~ client.id }} · №{{ move.id }}</p>
 <p>Сейчас · {{ stamp(original.starts_at) }}</p>
 {% if options %}
-<form method="post" action="/bookings/{{ move.id }}/move">{{ token() }}
+<form method="post" action="/bookings/{{ move.id }}/move{{ suffix }}">{{ token() }}
 <input type="hidden" name="assignment_version" value="{{ move.assignment_version }}">
 <input type="hidden" name="settings_version" value="{{ event.settings_version }}">
 <label>Новое время · МСК<select name="session_id" required data-terms>
@@ -21,8 +23,8 @@
 {% elif selected %}
 {% set slot,event = selected %}
 <h2>{{ event.name }}</h2><p>{{ stamp(slot.starts_at) }}</p>
-<p>{{ (client.full_name or 'Клиент №' ~ client.id) if client else 'Новый клиент' }} · <a href="/bookings?new{% if client %}&amp;client_id={{ client.id }}{% endif %}">Изменить выбор</a></p>
-<form action="/bookings" method="post">{{ token() }}
+<p>{{ (client.full_name or 'Клиент №' ~ client.id) if client else 'Новый клиент' }} · <a href="/bookings?new{% if origin %}&amp;{{ origin|urlencode }}{% endif %}{% if client %}&amp;client_id={{ client.id }}{% endif %}">Изменить выбор</a></p>
+<form action="/bookings{{ suffix }}" method="post">{{ token() }}
 <input type="hidden" name="request_key" value="{{ key }}">
 <input type="hidden" name="session_id" value="{{ slot.id }}">
 <input type="hidden" name="settings_version" value="{{ event.settings_version }}">
@@ -36,6 +38,7 @@
 {% elif options %}
 <h2>Клиент и сеанс</h2>
 <form action="/bookings" method="get">
+{% for key, value in origin.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
 <label>Клиент<select name="client_id"><option value="">Создать новую карточку</option>
 {% for c in people %}<option value="{{ c.id }}" {% if client and client.id == c.id %}selected{% endif %}>№{{ c.id }} · {{ c.full_name or 'Без имени' }} {{ c.phone or c.email or '' }}</option>{% endfor %}
 </select></label>

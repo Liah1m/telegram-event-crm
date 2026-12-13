@@ -1,0 +1,24 @@
+{% macro event_picker(path) %}
+<form action="{{ path }}" method="get">
+<input type="hidden" name="day" value="{{ selected }}">
+<select name="event_id" aria-label="Событие" data-switch>
+{% for e in events %}<option value="{{ e.id }}" {{ 'selected' if e.id==event.id }}>{{ e.name }}</option>{% endfor %}
+</select></form>
+{% endmacro %}
+
+{% macro week_nav() %}
+<div class="week-nav">
+<a href="?event_id={{ event.id }}&amp;day={{ before }}" aria-label="Предыдущая неделя">‹</a>
+<a href="?event_id={{ event.id }}&amp;day={{ after }}" aria-label="Следующая неделя">›</a>
+<strong>{{ months[selected.month-1] }} {{ selected.year }}</strong>
+<a class="today" href="?event_id={{ event.id }}">Сегодня</a>
+<form method="get"><input type="hidden" name="event_id" value="{{ event.id }}"><input type="date" name="day" aria-label="Перейти к дате" value="{{ selected }}" data-switch></form>
+</div>
+{% endmacro %}
+
+{% macro occupancy(slot) %}
+<strong>{{ slot.time }}</strong>
+<small>Занято {{ slot.used }} из {{ slot.capacity }}</small>
+<progress aria-label="Занято мест" value="{{ slot.used }}" max="{{ slot.capacity }}"></progress>
+{% if slot.open and not slot.past and slot.used >= slot.capacity %}<small>Мест нет</small>{% endif %}
+{% endmacro %}

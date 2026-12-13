@@ -1,7 +1,3 @@
-document.querySelectorAll('[data-switch]').forEach(input => {
-  input.addEventListener('change', () => input.form.requestSubmit())
-})
-
 for (const form of document.querySelectorAll('.questionnaire')) {
   const box = form.querySelector('.questions')
   form.querySelector('.add-question').addEventListener('click', () => {

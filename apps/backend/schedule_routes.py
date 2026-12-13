@@ -1,5 +1,4 @@
 import json
-from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
@@ -8,35 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from . import schedule as rules
-from .models import Audit, Booking, Client, Event, Slot
+from .calendar_week import parse_date, week_context
+from .models import Audit, Event, Slot
 from .web import DB, Form, Problem, authorize, csrf, page
 
 router = APIRouter()
-WEEKDAYS = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-MONTHS = (
-    "Январь",
-    "Февраль",
-    "Март",
-    "Апрель",
-    "Май",
-    "Июнь",
-    "Июль",
-    "Август",
-    "Сентябрь",
-    "Октябрь",
-    "Ноябрь",
-    "Декабрь",
-)
-
-
-def parse_date(value):
-    try:
-        day = date.fromisoformat(value)
-        if not 2 <= day.year <= 9998:
-            raise ValueError
-        return day
-    except (TypeError, ValueError):
-        raise rules.InvalidInput("Укажите корректную дату.") from None
 
 
 def result(event, day, **params):
@@ -56,54 +31,8 @@ def audit(db, user, action, event):
 @router.get("/schedule")
 def schedule(request: Request, db: DB, event_id: int | None = None, day: str | None = None):
     user = authorize(request, db, "schedule.read")
-    current = rules.now()
-    try:
-        selected = parse_date(day) if day else current.date()
-    except ValueError as exc:
-        raise Problem(400, str(exc)) from exc
-    week = rules.period_days(selected, "week")
-    events = db.scalars(select(Event).order_by(Event.id)).all()
-    event = (
-        next((x for x in events if x.id == event_id), None)
-        if event_id is not None
-        else (events[0] if events else None)
-    )
-    if event_id is not None and not event:
-        raise Problem(404, "Событие не найдено.")
-    grid = {d.isoformat(): [] for d in week}
-    participants = {}
-    if event:
-        start = datetime.combine(week[0], time.min, rules.MSK)
-        rows = db.scalars(
-            select(Slot)
-            .where(
-                Slot.event_id == event.id,
-                Slot.starts_at >= start,
-                Slot.starts_at < start + timedelta(days=7),
-            )
-            .order_by(Slot.starts_at)
-        ).all()
-        if rows:
-            people = db.execute(
-                select(Booking, Client)
-                .join(Client)
-                .where(Booking.session_id.in_([s.id for s in rows]), Booking.status != "cancelled")
-                .order_by(Booking.id)
-            )
-            for booking, client in people:
-                participants.setdefault(booking.session_id, []).append((booking, client))
-        for row in rows:
-            at = row.starts_at.astimezone(rules.MSK)
-            grid[at.date().isoformat()].append(
-                {
-                    "id": row.id,
-                    "time": at.strftime("%H:%M"),
-                    "capacity": row.capacity,
-                    "open": row.open,
-                    "past": at <= current,
-                    "used": len(participants.get(row.id, ())),
-                }
-            )
+    context = week_context(db, event_id, day)
+    selected = context["selected"]
     summary = []
     query = request.query_params
     if query.get("period") in ("week", "month"):
@@ -117,17 +46,7 @@ def schedule(request: Request, db: DB, event_id: int | None = None, day: str | N
         "schedule.html",
         user=user,
         csrf=csrf(request),
-        event=event,
-        events=events,
-        selected=selected,
-        week=week,
-        weekdays=WEEKDAYS,
-        months=MONTHS,
-        today=current.date(),
-        before=selected - timedelta(days=7),
-        after=selected + timedelta(days=7),
-        grid=grid,
-        participants=participants,
+        **context,
         contacts=rules.CONTACTS,
         summary=summary,
         added=query.get("added", ""),

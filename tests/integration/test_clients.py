@@ -64,7 +64,7 @@ def create(web, sid, **fields):
 def test_contacts_and_cancel(setup, role):
     conn, password, _, (a, b, _) = setup
     web = member(conn, password, role)
-    assert "Записей пока нет" in web.get("/bookings").text
+    assert "Записей пока нет" in web.get("/bookings?view=list").text
     assert "Создать новую карточку" in web.get("/bookings?new").text
     assert "Уровень" in web.get(f"/bookings?session_id={a}").text
     assert create(web, a, level=" ") == 400
@@ -89,9 +89,19 @@ def test_contacts_and_cancel(setup, role):
     assert post(web, card, phone="5", full_name="Ошибка").status_code == 400
     assert not conn.scalar(select(Client.telegram_user_id))
     owner = login("lead", password)
-    html = owner.get("/bookings").text
+    html = owner.get("/bookings?view=list").text
     assert html.count("<small>+00000000000</small>") == 2 and html.count("Тест &lt;А&gt;") == 4
     assert html.index("13:00") < html.index("15:00")
+    week = web.get("/bookings").text
+    assert week.count('class="visitor active"') == 2 and "Тест &lt;А&gt;" in week
+    assert week.count("+ Записать") == 1 and "Изменить неделю" not in week
+    assert "Базовый" in week and "Нет сеансов" in week
+    settings = web.get("/schedule").text
+    assert all(
+        value not in settings
+        for value in ("+ Записать", "Участники", "Тест &lt;А&gt;", "Базовый", "+00000000000")
+    )
+    assert ("Изменить неделю" in settings) == (role != "employee")
     assert owner.get(card).text.count("Базовый") == 2
     bid = conn.scalar(select(Booking.id).where(Booking.session_id == a))
     for _ in range(2):
@@ -104,6 +114,8 @@ def test_contacts_and_cancel(setup, role):
         "booking.cancel"
     ]
     assert "Отменена" in owner.get(card).text
+    week = web.get("/bookings").text
+    assert 'class="visitor cancelled"' in week and week.count("+ Записать") == 2
     assert create(web, a, request_key="again") == 303
     if role == "employee":
         assert post(web, f"/sessions/{a}/close").status_code == 403
@@ -196,3 +208,62 @@ def test_invalid_move_targets(setup):
         )
     assert conn.scalar(select(Booking.session_id).where(Booking.id == bid)) == a
     assert not conn.scalar(select(Audit.id).where(Audit.action == "booking.move"))
+
+
+def test_empty_week(team):
+    _, password = team
+    web = login("lead", password)
+    assert "Событий пока нет" in web.get("/bookings").text
+    assert web.get("/bookings?event_id=1").status_code == 404
+    assert web.get("/bookings?day=oops").status_code == 400
+    assert web.get("/bookings?view=unknown").status_code == 400
+
+
+def test_week_change_and_counts(setup, monkeypatch):
+    conn, password, now, (a, b, _) = setup
+    web = login("lead", password)
+    eid = conn.scalar(select(Event.id))
+    other = conn.scalar(
+        insert(Event).values(name="Другое", fields=[], cancel_before_minutes=0).returning(Event.id)
+    )
+    start = now.replace(hour=0) + timedelta(days=7)
+    target = conn.scalar(
+        insert(Slot).values(event_id=eid, starts_at=start, capacity=4).returning(Slot.id)
+    )
+    conn.execute(update(Slot).where(Slot.id == b).values(open=False))
+    response = post(
+        web,
+        "/bookings",
+        session_id=a,
+        request_key="first",
+        settings_version=1,
+        phone="+00000000000",
+        level="Первый",
+    )
+    assert response.headers["location"] == f"/bookings?event_id={eid}&day=2031-03-10#slot-{a}"
+    bid = conn.scalar(select(Booking.id))
+    week = web.get("/bookings").text
+    assert "Первый" in week and "Приём закрыт" in week and week.count("+ Записать") == 1
+    assert f'id="slot-{target}"' not in week
+    assert "Первый" not in web.get(f"/bookings?event_id={other}").text
+    assert "Первый" in web.get("/bookings?view=list").text
+    response = post(web, f"/bookings/{bid}/move", session_id=target, assignment_version=1)
+    url = f"/bookings?event_id={eid}&day=2031-03-17#slot-{target}"
+    assert response.headers["location"] == url
+    assert "Первый" not in web.get("/bookings").text
+    assert web.get("/bookings").text.count("+ Записать") == 2
+    for i in range(3):
+        assert create(web, target, request_key=f"extra-{i}") == 303
+    week = web.get(url).text
+    assert "Все записи (4)" in week and "4 из 4" in week and "+ Записать" not in week
+    assert "4 из 4" in web.get("/schedule?day=2031-03-17").text
+    response = post(web, f"/bookings/{bid}/cancel", assignment_version=2)
+    assert response.headers["location"] == url
+    assert "3 из 4" in web.get(url).text and "3 из 4" in web.get("/schedule?day=2031-03-17").text
+    monkeypatch.setattr(schedule, "now", lambda: start)
+    second = conn.scalar(select(Booking.id).where(Booking.status == "active"))
+    response = post(web, f"/bookings/{second}/attendance", status="attended")
+    assert response.headers["location"] == url
+    assert 'class="visitor attended"' in web.get(url).text
+    response = post(web, f"/bookings/{second}/attendance?view=list", status="no_show")
+    assert response.headers["location"] == "/bookings?view=list"

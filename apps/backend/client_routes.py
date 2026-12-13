@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 
 from . import booking, clients, schedule
+from .calendar_week import parse_date, week_context
 from .models import Booking, Client, Event, Slot
 from .screens import deadline, stamp
 from .web import DB, Form, Problem, authorize, csrf, page
@@ -73,6 +74,18 @@ def terms(slot, event):
     return deadline(slot.starts_at, booking.offset(slot.starts_at, event.cancel_before_minutes))
 
 
+def form_origin(args):
+    if args.get("view") == "list":
+        return {"view": "list"}
+    if args.get("event_id") and args.get("day"):
+        try:
+            day = parse_date(args["day"])
+        except ValueError as exc:
+            raise Problem(400, str(exc)) from exc
+        return {"event_id": clients.number(args["event_id"]), "day": day.isoformat()}
+    return {}
+
+
 @router.get("/bookings")
 def journal(request: Request, db: DB):
     user = authorize(request, db, "clients.read")
@@ -94,6 +107,7 @@ def journal(request: Request, db: DB):
             request,
             user,
             "booking-form.html",
+            origin=form_origin(args),
             move=row,
             client=client,
             original=slot,
@@ -113,6 +127,7 @@ def journal(request: Request, db: DB):
             request,
             user,
             "booking-form.html",
+            origin=form_origin(args),
             client=client,
             people=people(db),
             selected=selected,
@@ -120,17 +135,34 @@ def journal(request: Request, db: DB):
             terms=terms,
             key=token_urlsafe(),
         )
-    return render(request, user, "bookings.html", client=None, rows=visits(db))
+    view = args.get("view", "week")
+    if view == "list":
+        return render(request, user, "bookings.html", client=None, rows=visits(db))
+    if view != "week":
+        raise Problem(400, "Выберите неделю или список.")
+    event_id = clients.number(args["event_id"]) if "event_id" in args else None
+    context = week_context(db, event_id, args.get("day"), with_clients=True)
+    return render(request, user, "booking-week.html", **context)
 
 
 def submit(request, db, form, action, operation, *args):
     with db.begin():
         user = authorize(request, db, action, form)
         try:
-            operation(db, user, *(clients.number(n) for n in args), form)
+            result = operation(db, user, *(clients.number(n) for n in args), form)
         except ValueError as exc:
             raise Problem(400, str(exc)) from None
-    return RedirectResponse(f"/clients/{args[0]}" if action == "clients.edit" else "/bookings", 303)
+        if action == "clients.edit":
+            target = f"/clients/{args[0]}"
+        elif request.query_params.get("view") == "list":
+            target = "/bookings?view=list"
+        else:
+            # Возвращаемся к фактическому сеансу, включая повторную отправку формы.
+            row = result if action == "bookings.create" else db.get(Booking, args[0])
+            slot = db.get(Slot, row.session_id)
+            day = slot.starts_at.astimezone(schedule.MSK).date()
+            target = f"/bookings?event_id={slot.event_id}&day={day}#slot-{slot.id}"
+    return RedirectResponse(target, 303)
 
 
 @router.post("/clients/{cid}")
