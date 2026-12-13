@@ -7,9 +7,9 @@ from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from sqlalchemy import Date, cast, func, select
 
-from . import schedule
-from .models import Account, Audit, Booking, Client, Slot
-from .web import DB, Form, Problem, authorize, csrf, page
+from .. import schedule
+from ..models import Account, Audit, Booking, Client, Slot
+from ..web import DB, Form, Problem, authorize, csrf, page
 
 router = APIRouter()
 STATUSES = {

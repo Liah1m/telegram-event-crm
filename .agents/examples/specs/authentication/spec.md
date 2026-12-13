@@ -5,7 +5,7 @@
 - **Статус:** draft
 - **Владелец:**
 - **Модуль:** `authentication`
-- **Связанные документы:** [система](../../../docs/system/system-overview.md), [архитектура](../../../docs/architecture/architecture.md)
+- **Связанные документы:** [система](../../../../docs/system/system-overview.md), [архитектура](../../../../docs/architecture/architecture.md)
 
 ## Контекст
 

@@ -6,10 +6,10 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from . import schedule as rules
-from .calendar_week import parse_date, week_context
-from .models import Audit, Event, Slot
-from .web import DB, Form, Problem, authorize, csrf, page
+from .. import schedule as rules
+from ..calendar_week import parse_date, week_context
+from ..models import Audit, Event, Slot
+from ..web import DB, Form, Problem, authorize, csrf, page
 
 router = APIRouter()
 

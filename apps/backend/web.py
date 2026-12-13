@@ -13,7 +13,7 @@ from .access import ROLES, allowed, engine
 from .models import Account, WebSession
 
 FRONT = Path(__file__).resolve().parents[1] / "frontend"
-views = Jinja2Templates(directory=FRONT)
+views = Jinja2Templates(directory=FRONT / "templates")
 views.env.globals.update(roles=ROLES, allowed=allowed)
 SECURE = os.getenv("CRM_LOCAL_HTTP") != "1"
 COOKIE = "__Host-crm" if SECURE else "crm"

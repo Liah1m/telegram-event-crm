@@ -4,11 +4,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 
-from . import booking, clients, schedule
-from .calendar_week import parse_date, week_context
-from .models import Booking, Client, Event, Slot
-from .screens import deadline, stamp
-from .web import DB, Form, Problem, authorize, csrf, page
+from .. import booking, clients, schedule
+from ..calendar_week import parse_date, week_context
+from ..models import Booking, Client, Event, Slot
+from ..screens import deadline, stamp
+from ..web import DB, Form, Problem, authorize, csrf, page
 
 router = APIRouter()
 STATUSES = {

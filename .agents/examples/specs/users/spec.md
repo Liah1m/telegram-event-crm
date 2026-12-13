@@ -5,7 +5,7 @@
 - **Статус:** draft
 - **Владелец:**
 - **Модуль:** `users`
-- **Связанные документы:** [система](../../../docs/system/system-overview.md), [authentication](../authentication/spec.md)
+- **Связанные документы:** [система](../../../../docs/system/system-overview.md), [authentication](../authentication/spec.md)
 
 ## Контекст
 
