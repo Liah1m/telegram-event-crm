@@ -11,9 +11,9 @@
 - **Команда** — роли и управление доступом.
 - **Отчётность** — статистика за период, журнал действий и экспорт клиентов в Excel.
 
-<a href="docs/screenshots/bookings.png"><img src="docs/screenshots/bookings.png" width="51%" alt="Календарь записей"></a>
+<a href="docs/screenshots/bookings.png"><img src="docs/screenshots/bookings.png" width="100%" alt="Календарь записей"></a>
 
-<a href="docs/screenshots/client.png"><img src="docs/screenshots/client.png" width="45%" alt="Карточка клиента"></a>
+<a href="docs/screenshots/client.png"><img src="docs/screenshots/client.png" width="100%" alt="Карточка клиента"></a>
 
 ## Запуск
 
