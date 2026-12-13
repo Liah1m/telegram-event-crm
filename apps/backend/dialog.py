@@ -26,6 +26,10 @@ from .screens import (
 )
 
 
+def is_start(text):
+    return text == "/start" or text.startswith("/start ")
+
+
 class Dialog:
     def __init__(self, db, uid, state):
         self.db = db
@@ -52,7 +56,7 @@ class Dialog:
 
     def home(self):
         return self.show(
-            "<b>Добро пожаловать!</b>\n\nЗдесь можно выбрать время или проверить свои записи.", MENU
+            "<b>Добро пожаловать!</b>\n\nВыберите время визита или откройте свои записи.", MENU
         )
 
     def receive(self, text, key):
@@ -62,7 +66,7 @@ class Dialog:
                 return None
             action, *args = choice
             return getattr(self, "do_" + action)(key, *args)
-        if text == "/start" or text.startswith("/start "):
+        if is_start(text):
             return self.home()
         if self.state.get("question"):
             return self.answer(text)
@@ -89,7 +93,7 @@ class Dialog:
     def do_events(self, key, page=0):
         names = {e.id: e.name for _, e, _ in schedule.free_slots(self.db)}
         choices = [(name, ["dates", eid]) for eid, name in names.items()]
-        title = "<b>Шаг 1 · Выберите событие</b>" if names else "Пока нет свободных мест."
+        title = "<b>Выберите событие</b>\nШаг 1" if names else "Пока нет свободных мест."
         return self.listing(title, choices, ["events"], page, ["home"])
 
     def do_dates(self, key, eid, events_page, page=0):
@@ -108,10 +112,7 @@ class Dialog:
         for slot, event, free in schedule.free_slots(self.db, eid):
             start = slot.starts_at.astimezone(schedule.MSK)
             if start.date().isoformat() == day:
-                title = (
-                    step(event, 3, "Выберите время") + f"\n{date_label(start)} · МСК"
-                    "\n\nСвободные места указаны рядом со временем."
-                )
+                title = step(event, 3, date_label(start)) + "\nВыберите время · МСК"
                 times.append((f"{start:%H:%M} · {places(free)}", ["choose", slot.id, path]))
         return self.listing(
             title,
@@ -258,7 +259,7 @@ class Dialog:
         slot = self.db.get(Slot, row.session_id)
         event = self.db.get(Event, slot.event_id)
         if row.status == "cancelled":
-            text = "<b>Запись отменена</b>\n\n" + safe(event.name) + " · " + stamp(slot.starts_at)
+            text = "<b>Запись отменена</b>\n\n" + safe(event.name) + "\n" + stamp(slot.starts_at)
         elif row.status == "active" and slot.starts_at > schedule.now():
             text = "<b>✅ Запись подтверждена!</b>\n\n" + describe(event, slot, row.cancel_until)
         else:
@@ -290,7 +291,7 @@ class Dialog:
         if not entries:
             return self.show("<b>📋 Мои записи</b>\n\nБудущих записей нет.", [[BOOK], [HOME]])
         return self.listing(
-            "<b>📋 Мои записи</b>\n\nВыберите запись. Время указано по Москве.",
+            "<b>📋 Мои записи</b>\n\nВыберите визит · МСК",
             entries,
             ["mine"],
             page,

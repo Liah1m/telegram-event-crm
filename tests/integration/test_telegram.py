@@ -181,7 +181,7 @@ def test_full_dialog_and_delivery_retry(team, chat):
         "cancelled",
     ]
     chat.press("В меню")
-    assert chat.mid == 1
+    assert chat.mid == 3
 
 
 @pytest.mark.parametrize("seconds,expected", [(0, "cancelled"), (1, "active")])
@@ -315,12 +315,35 @@ def test_edit_and_change_slot(chat):
     assert "Телефон" in question and "+00000000001" not in question
 
 
+def test_start_replaces_active_menu(team, chat):
+    conn, _ = team
+    chat.choose()
+    assert "question" in conn.scalar(select(TelegramDialog.state))
+    chat.text("/start")
+    assert chat.mid == 2
+    assert "draft" not in conn.scalar(select(TelegramDialog.state))
+    stale = chat.update(key=chat.key("Записаться"))
+    for mid, command in enumerate(("/start", "/start link"), 3):
+        update = chat.update(command)
+        assert "Добро пожаловать" in chat.post(update)
+        assert chat.mid == mid
+        state = conn.scalar(select(TelegramDialog.state))
+        assert "draft" not in state and "question" not in state
+        count = len(chat.sent)
+        chat.post(update)
+        assert len(chat.sent) == count
+    assert "не действует" in chat.post(stale)
+    chat.press("Записаться")
+    chat.press("В меню")
+    assert chat.mid == 4
+
+
 def test_restore_and_late_retry(chat):
     chat.text("/start")
     stale = chat.update(key=chat.key("Записаться"))
     chat.deleted = True
-    chat.text("/start")
-    chat.text("/start")
+    chat.text("Записаться")
+    chat.press("В меню")
     assert chat.mid == 2
     count = len(chat.sent)
     assert "не действует" in chat.post(stale)
@@ -331,7 +354,7 @@ def test_restore_and_late_retry(chat):
     chat.fail = False
     home = chat.text("/start")
     assert chat.post(failed) == home
-    assert len(chat.sent) == count + 1 and chat.mid == 2
+    assert len(chat.sent) == count + 1 and chat.mid == 3
 
 
 def test_date_pages_no_fields(team, chat):

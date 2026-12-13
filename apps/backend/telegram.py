@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from . import schedule
 from .access import engine
-from .dialog import Dialog
+from .dialog import Dialog, is_start
 from .models import TelegramDialog, TelegramUpdate
 from .web import DB
 
@@ -152,7 +152,7 @@ def prepare(db, update_id, uid, text, query):
     )
     if first is None:
         return state.get("pending_id") == update_id, None
-    message_id = state.get("message_id")
+    message_id = None if is_start(text) else state.get("message_id")
     key = query["data"] if query else None
     if query and (not message_id or query["message"].get("message_id") != message_id):
         return False, STALE

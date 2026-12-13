@@ -67,7 +67,9 @@ def deadline(start, until):
 
 
 def describe(event, slot, until):
-    return f"{safe(event.name)}\n{stamp(slot.starts_at)}\n\n{deadline(slot.starts_at, until)}"
+    return (
+        f"<b>{safe(event.name)}</b>\n{stamp(slot.starts_at)}\n\n{deadline(slot.starts_at, until)}"
+    )
 
 
 def places(n):
@@ -82,7 +84,7 @@ def places(n):
 
 def step(event, number, title):
     total = 5 if event.fields else 4
-    return f"<b>Шаг {number} из {total} · {title}</b>\n\n{safe(event.name)}"
+    return f"<b>{safe(event.name)}</b>\nШаг {number} из {total}\n\n<b>{title}</b>"
 
 
 def arrows(action, page, count):
