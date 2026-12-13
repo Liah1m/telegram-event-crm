@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Журнал действий{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>Журнал действий</h1><p>Действия команды от новых к старым · МСК</p></div></div>
+<section class="panel">
+<div class="row labels audit-row"><span>Дата и время</span><span>Исполнитель</span><span>Действие</span><span>Объект</span></div>
+{% for entry, login in rows %}
+<div class="row audit-row">
+<time>{{ entry.created_at.astimezone(msk).strftime('%d.%m.%Y %H:%M:%S') }}</time>
+<div><strong>{{ login }}</strong><small>{{ roles[entry.role] }}</small></div>
+<div>{{ actions.get(entry.action, entry.action) }}
+{% if entry.from_session_id is not none %}<small>Сеанс №{{ entry.from_session_id }} → №{{ entry.to_session_id }}</small>{% endif %}
+{% if entry.export_rows is not none %}<small>Строк в файле — {{ entry.export_rows }}</small>{% endif %}</div>
+<span>{{ objects.get(entry.object_type, entry.object_type) }} №{{ entry.object_id }}</span>
+</div>
+{% else %}<p id="no-results">Действий пока нет.</p>{% endfor %}
+</section>
+{% endblock %}

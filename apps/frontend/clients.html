@@ -2,7 +2,9 @@
 {% block title %}Клиенты{% endblock %}
 {% block content %}
 <div class="heading"><div><h1>Клиенты <span class="count">{{ people|length }}</span></h1>
-<p>Контакты и история визитов</p></div><a class="primary" href="/bookings?new">+ Новая запись</a></div>
+<p>Контакты и история визитов</p></div><div class="client-actions">
+{% if allowed(user,'clients.export') %}<form method="post" action="/clients/export">{{ token() }}<button class="light">Скачать Excel</button></form>{% endif %}
+<a class="primary" href="/bookings?new">+ Новая запись</a></div></div>
 <section class="panel directory">
 <div class="tools"><strong>Все клиенты</strong><input type="search" data-filter aria-label="Поиск клиентов" placeholder="Имя, телефон или почта"></div>
 <div class="row labels"><span>Клиент</span><span>Телефон</span><span>Почта</span><span>Записей</span></div>

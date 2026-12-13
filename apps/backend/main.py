@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from . import client_routes, reminders, telegram
+from . import client_routes, reminders, reports, telegram
 from .access import allowed, hasher, new_account, record
 from .models import Account, WebSession
 from .schedule_routes import router
@@ -51,6 +51,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=FRONT / "static"), name="static")
 app.include_router(router)
+app.include_router(reports.router)
 app.include_router(client_routes.router)
 app.include_router(telegram.router)
 DUMMY = hasher.hash(secrets.token_urlsafe())
@@ -128,15 +129,6 @@ def logout(request: Request, db: DB, form: Form):
     response = RedirectResponse("/login", 303)
     response.delete_cookie(COOKIE, secure=SECURE)
     return response
-
-
-@app.get("/")
-def index(request: Request, db: DB):
-    try:
-        user = authorize(request, db, "schedule.read")
-    except Problem:
-        return RedirectResponse("/login", 303)
-    return RedirectResponse("/team" if allowed(user, "team.read") else "/schedule", 303)
 
 
 @app.get("/team")

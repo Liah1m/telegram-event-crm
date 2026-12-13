@@ -53,6 +53,7 @@ class Audit(Base):
     object_id: Mapped[int]
     from_session_id: Mapped[int | None]
     to_session_id: Mapped[int | None]
+    export_rows: Mapped[int | None]
 
 
 class Event(Base):

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Статистика{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>Статистика</h1><p>Записи по дате начала сеанса · МСК</p></div></div>
+<form class="panel period" method="get" action="/">
+<label>С<input type="date" name="from" required value="{{ first }}"></label>
+<label>По<input type="date" name="to" required value="{{ last }}"></label>
+<button>Показать</button><a href="/">Сегодня</a>
+</form>
+<dl class="metrics">
+<div class="panel"><dt>Всего записей</dt><dd>{{ total }}</dd></div>
+{% for key, label in statuses.items() %}
+<div class="panel"><dt>{{ label }}</dt><dd>{{ counts.get(key, 0) }}</dd></div>
+{% endfor %}
+</dl>
+{% if not total %}<p>За выбранный период записей нет.</p>{% endif %}
+{% endblock %}
